@@ -33,10 +33,17 @@ need_docker() {
   fi
 }
 
-lan_ip() {
-  local ip=""
+lan_ip() {  # this computer's address for phones on the same network (an IPv6 one is printed in [brackets])
+  local ip="" dev=""
   if [[ "$(uname)" == "Darwin" ]]; then
-    ip=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || true)
+    dev=$(route -n get default 2>/dev/null | awk '/interface:/{print $2}')
+    for d in $dev en0 en1; do ip=$(ipconfig getifaddr "$d" 2>/dev/null || true); [[ -n "$ip" ]] && { dev=$d; break; }; done
+    # IPv6-only networks (e.g. a Jio phone hotspot): no normal IPv4 address, only macOS's internal translation
+    # address 192.0.0.x (CLAT), which phones cannot reach. Use the computer's stable IPv6 address instead.
+    if [[ -z "$ip" || "$ip" == 192.0.0.* ]]; then
+      local v6; v6=$(ifconfig "${dev:-en0}" | awk '/inet6 / && /secured/ && !/temporary/ && $2 !~ /^fe80/ {print $2; exit}')
+      [[ -n "$v6" ]] && ip="[$v6]"
+    fi
   else
     ip=$(hostname -I 2>/dev/null | awk '{print $1}' || true)
   fi
