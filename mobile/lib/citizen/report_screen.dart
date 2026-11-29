@@ -250,6 +250,8 @@ class _ResultView extends StatelessWidget {
       const SizedBox(height: 10),
       if (d['is_duplicate'] == true) Note(l.linkedTo(d['master_complaint_id']), color: NS.mustard, icon: Icons.link),
       if (routing['routing_status'] == 'NEEDS_TRIAGE') Note(l.triageNote, color: NS.blue, icon: Icons.person_search),
+      if (result['reward'] is Map && result['reward']['status'] == 'PENDING')
+        Note(l.rewardTip(money((result['reward']['amount_inr'] as num).toInt())), color: NS.sage, icon: Icons.account_balance_wallet_outlined),
       Card(
         child: Padding(
           padding: const EdgeInsets.all(16),

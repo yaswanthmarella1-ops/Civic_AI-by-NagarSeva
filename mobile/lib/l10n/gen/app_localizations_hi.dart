@@ -435,4 +435,86 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get aadhaarDemoNote =>
       'डेमो बिल्ड: आधार केवल फ़ॉर्मेट के लिए जाँचा जाता है।';
+
+  @override
+  String get wallet => 'वॉलेट';
+
+  @override
+  String get walletBalance => 'बैलेंस';
+
+  @override
+  String get walletDemo => 'यह डेमो राशि है। इसे निकाला नहीं जा सकता।';
+
+  @override
+  String get walletEarned => 'कमाए';
+
+  @override
+  String get walletTakenBack => 'वापस लिए गए';
+
+  @override
+  String get walletWaiting => 'जाँच का इंतज़ार';
+
+  @override
+  String walletHowTitle(String amount) {
+    return '$amount कैसे कमाएँ';
+  }
+
+  @override
+  String get walletRule1 =>
+      'समस्या की सबसे पहले शिकायत करें। बाद में वही समस्या बताने वालों की शिकायत आपकी शिकायत से जोड़ दी जाती है, उन्हें इनाम नहीं मिलता।';
+
+  @override
+  String get walletRule2 =>
+      'कम से कम एक फ़ोटो कैमरे से लें, सिर्फ़ गैलरी से नहीं।';
+
+  @override
+  String walletRule3(String days) {
+    return 'असली समस्याएँ ही बताएँ। उसी जगह $days दिन के अंदर फिर से वही समस्या, पुरानी फ़ोटो या बनावटी दृश्य पर कुछ नहीं मिलता।';
+  }
+
+  @override
+  String walletRule4(String area, String days, String daily, String monthly) {
+    return 'हर इलाके ($area मीटर) में $days दिन में ज़्यादा से ज़्यादा एक इनाम, दिन में $daily और महीने में $monthly।';
+  }
+
+  @override
+  String get walletRule5 =>
+      'अगर बाद में शिकायत असली नहीं पाई गई, तो इनाम वापस ले लिया जाता है।';
+
+  @override
+  String get walletHistory => 'इतिहास';
+
+  @override
+  String get walletNone =>
+      'अभी कोई इनाम नहीं। शुरू करने के लिए समस्या दर्ज करें।';
+
+  @override
+  String get walletReward => 'इनाम';
+
+  @override
+  String get walletReversal => 'वापस लिया';
+
+  @override
+  String walletBalanceAfter(String amount) {
+    return 'इसके बाद बैलेंस: $amount';
+  }
+
+  @override
+  String get rewardPending => 'इनाम: विभाग की जाँच का इंतज़ार';
+
+  @override
+  String rewardCredited(String amount) {
+    return '$amount मिले';
+  }
+
+  @override
+  String get rewardNone => 'इनाम नहीं';
+
+  @override
+  String get rewardReversed => 'इनाम वापस लिया गया';
+
+  @override
+  String rewardTip(String amount) {
+    return 'अगर विभाग इसे स्वीकार करता है और आपने सबसे पहले बताया है, तो $amount आपके वॉलेट में आएँगे।';
+  }
 }

@@ -207,5 +207,78 @@
   "aadhaarStep": "Aadhaar number (first time only)",
   "googleThenAadhaar": "Google account ✓  Now confirm your Aadhaar (only this once).",
   "signInNotReady": "Sign-in is not set up yet, or the server cannot be reached. Check Settings → Server address.",
-  "aadhaarDemoNote": "Demo build: Aadhaar is checked for format only."
+  "aadhaarDemoNote": "Demo build: Aadhaar is checked for format only.",
+  "wallet": "Wallet",
+  "walletBalance": "Balance",
+  "walletDemo": "Demo money for this showcase. It can't be withdrawn.",
+  "walletEarned": "Earned",
+  "walletTakenBack": "Taken back",
+  "walletWaiting": "Waiting for a check",
+  "walletHowTitle": "How to earn {amount}",
+  "@walletHowTitle": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "walletRule1": "Be the first to report the problem. Later reports of the same problem are linked to yours and don't earn.",
+  "walletRule2": "Take at least one photo with the camera, not only from the gallery.",
+  "walletRule3": "Report real problems. The same problem again at the same spot within {days} days, a reused photo or a staged scene earns nothing.",
+  "@walletRule3": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "walletRule4": "At most one reward per area ({area} m) every {days} days, {daily} a day and {monthly} a month.",
+  "@walletRule4": {
+    "placeholders": {
+      "area": {
+        "type": "String"
+      },
+      "days": {
+        "type": "String"
+      },
+      "daily": {
+        "type": "String"
+      },
+      "monthly": {
+        "type": "String"
+      }
+    }
+  },
+  "walletRule5": "If the complaint is later found not genuine, the reward is taken back.",
+  "walletHistory": "History",
+  "walletNone": "No rewards yet. Report a problem to start.",
+  "walletReward": "Reward",
+  "walletReversal": "Taken back",
+  "walletBalanceAfter": "Balance after: {amount}",
+  "@walletBalanceAfter": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "rewardPending": "Reward: waiting for the department's check",
+  "rewardCredited": "{amount} earned",
+  "@rewardCredited": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "rewardNone": "No reward",
+  "rewardReversed": "Reward taken back",
+  "rewardTip": "If the department accepts it and you were the first to report it, {amount} goes to your wallet.",
+  "@rewardTip": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  }
 }

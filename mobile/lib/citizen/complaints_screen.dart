@@ -50,6 +50,7 @@ class ComplaintsScreenState extends State<ComplaintsScreen> {
                 child: Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   StatusPill(r['status']),
                   SeverityPill(r['classification']['severity']),
+                  RewardPill(r['reward'] as Map?),
                   Text('${r['complaint_id']} · ${formatDate(context, r['created_at'])}',
                       style: const TextStyle(fontSize: 12.5, color: NS.muted)),
                 ]),
@@ -132,7 +133,9 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
         child: ListView(padding: const EdgeInsets.all(16), children: [
           Text(categoryLabel(l, d['routing']?['category'] ?? c['category']), style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
-          Wrap(spacing: 8, children: [StatusPill(d['status']), SeverityPill(c['severity'])]),
+          Wrap(spacing: 8, runSpacing: 6, children: [StatusPill(d['status']), SeverityPill(c['severity']), RewardPill(d['reward'] as Map?)]),
+          if (d['reward'] != null && d['reward']['note'] != null && d['reward']['status'] != 'CREDITED')
+            Note(d['reward']['note'], color: NS.muted, icon: Icons.account_balance_wallet_outlined),
           const SizedBox(height: 6),
           Text(d['current_department_name'] ?? '', style: const TextStyle(color: NS.muted)),
           if (dup['is_duplicate'] == true) Note(l.linkedTo(dup['master_complaint_id']), color: NS.mustard, icon: Icons.link),

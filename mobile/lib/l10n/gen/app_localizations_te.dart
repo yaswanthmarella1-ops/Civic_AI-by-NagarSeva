@@ -440,4 +440,86 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get aadhaarDemoNote =>
       'డెమో బిల్డ్: ఆధార్ ఫార్మాట్ మాత్రమే తనిఖీ చేయబడుతుంది.';
+
+  @override
+  String get wallet => 'వాలెట్';
+
+  @override
+  String get walletBalance => 'బ్యాలెన్స్';
+
+  @override
+  String get walletDemo => 'ఇది డెమో డబ్బు. దీన్ని విత్‌డ్రా చేయలేరు.';
+
+  @override
+  String get walletEarned => 'సంపాదించినది';
+
+  @override
+  String get walletTakenBack => 'వెనక్కి తీసుకున్నది';
+
+  @override
+  String get walletWaiting => 'పరిశీలన కోసం';
+
+  @override
+  String walletHowTitle(String amount) {
+    return '$amount ఎలా సంపాదించాలి';
+  }
+
+  @override
+  String get walletRule1 =>
+      'సమస్యను అందరికంటే ముందు తెలపండి. తర్వాత అదే సమస్య చెప్పినవారి ఫిర్యాదు మీ ఫిర్యాదుకు జోడించబడుతుంది, వారికి బహుమతి రాదు.';
+
+  @override
+  String get walletRule2 =>
+      'కనీసం ఒక ఫోటో కెమెరాతో తీయండి, గ్యాలరీ నుండి మాత్రమే కాదు.';
+
+  @override
+  String walletRule3(String days) {
+    return 'నిజమైన సమస్యలనే తెలపండి. అదే చోట $days రోజుల్లో మళ్లీ అదే సమస్య, పాత ఫోటో లేదా కావాలని సృష్టించిన దృశ్యానికి ఏమీ రాదు.';
+  }
+
+  @override
+  String walletRule4(String area, String days, String daily, String monthly) {
+    return 'ప్రతి ప్రాంతానికి ($area మీ.) $days రోజుల్లో గరిష్ఠంగా ఒక బహుమతి, రోజుకు $daily, నెలకు $monthly.';
+  }
+
+  @override
+  String get walletRule5 =>
+      'తర్వాత ఫిర్యాదు నిజం కాదని తేలితే, బహుమతి వెనక్కి తీసుకుంటాం.';
+
+  @override
+  String get walletHistory => 'చరిత్ర';
+
+  @override
+  String get walletNone =>
+      'ఇంకా బహుమతులు లేవు. మొదలుపెట్టడానికి సమస్యను నమోదు చేయండి.';
+
+  @override
+  String get walletReward => 'బహుమతి';
+
+  @override
+  String get walletReversal => 'వెనక్కి తీసుకున్నారు';
+
+  @override
+  String walletBalanceAfter(String amount) {
+    return 'తర్వాత బ్యాలెన్స్: $amount';
+  }
+
+  @override
+  String get rewardPending => 'బహుమతి: విభాగం పరిశీలన కోసం వేచి ఉంది';
+
+  @override
+  String rewardCredited(String amount) {
+    return '$amount వచ్చాయి';
+  }
+
+  @override
+  String get rewardNone => 'బహుమతి లేదు';
+
+  @override
+  String get rewardReversed => 'బహుమతి వెనక్కి తీసుకున్నారు';
+
+  @override
+  String rewardTip(String amount) {
+    return 'విభాగం అంగీకరించి, మీరే ముందుగా తెలిపి ఉంటే, $amount మీ వాలెట్‌లో జమ అవుతాయి.';
+  }
 }

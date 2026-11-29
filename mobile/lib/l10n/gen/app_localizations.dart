@@ -885,6 +885,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Demo build: Aadhaar is checked for format only.'**
   String get aadhaarDemoNote;
+
+  /// No description provided for @wallet.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet'**
+  String get wallet;
+
+  /// No description provided for @walletBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance'**
+  String get walletBalance;
+
+  /// No description provided for @walletDemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo money for this showcase. It can\'t be withdrawn.'**
+  String get walletDemo;
+
+  /// No description provided for @walletEarned.
+  ///
+  /// In en, this message translates to:
+  /// **'Earned'**
+  String get walletEarned;
+
+  /// No description provided for @walletTakenBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Taken back'**
+  String get walletTakenBack;
+
+  /// No description provided for @walletWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for a check'**
+  String get walletWaiting;
+
+  /// No description provided for @walletHowTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How to earn {amount}'**
+  String walletHowTitle(String amount);
+
+  /// No description provided for @walletRule1.
+  ///
+  /// In en, this message translates to:
+  /// **'Be the first to report the problem. Later reports of the same problem are linked to yours and don\'t earn.'**
+  String get walletRule1;
+
+  /// No description provided for @walletRule2.
+  ///
+  /// In en, this message translates to:
+  /// **'Take at least one photo with the camera, not only from the gallery.'**
+  String get walletRule2;
+
+  /// No description provided for @walletRule3.
+  ///
+  /// In en, this message translates to:
+  /// **'Report real problems. The same problem again at the same spot within {days} days, a reused photo or a staged scene earns nothing.'**
+  String walletRule3(String days);
+
+  /// No description provided for @walletRule4.
+  ///
+  /// In en, this message translates to:
+  /// **'At most one reward per area ({area} m) every {days} days, {daily} a day and {monthly} a month.'**
+  String walletRule4(String area, String days, String daily, String monthly);
+
+  /// No description provided for @walletRule5.
+  ///
+  /// In en, this message translates to:
+  /// **'If the complaint is later found not genuine, the reward is taken back.'**
+  String get walletRule5;
+
+  /// No description provided for @walletHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get walletHistory;
+
+  /// No description provided for @walletNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No rewards yet. Report a problem to start.'**
+  String get walletNone;
+
+  /// No description provided for @walletReward.
+  ///
+  /// In en, this message translates to:
+  /// **'Reward'**
+  String get walletReward;
+
+  /// No description provided for @walletReversal.
+  ///
+  /// In en, this message translates to:
+  /// **'Taken back'**
+  String get walletReversal;
+
+  /// No description provided for @walletBalanceAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance after: {amount}'**
+  String walletBalanceAfter(String amount);
+
+  /// No description provided for @rewardPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Reward: waiting for the department\'s check'**
+  String get rewardPending;
+
+  /// No description provided for @rewardCredited.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} earned'**
+  String rewardCredited(String amount);
+
+  /// No description provided for @rewardNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No reward'**
+  String get rewardNone;
+
+  /// No description provided for @rewardReversed.
+  ///
+  /// In en, this message translates to:
+  /// **'Reward taken back'**
+  String get rewardReversed;
+
+  /// No description provided for @rewardTip.
+  ///
+  /// In en, this message translates to:
+  /// **'If the department accepts it and you were the first to report it, {amount} goes to your wallet.'**
+  String rewardTip(String amount);
 }
 
 class _AppLocalizationsDelegate

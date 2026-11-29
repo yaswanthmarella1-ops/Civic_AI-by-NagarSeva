@@ -90,6 +90,42 @@ class Pill extends StatelessWidget {
       );
 }
 
+/// Rupees with Indian digit grouping: 500 -> ₹500, 150000 -> ₹1,50,000, -500 -> −₹500.
+String money(int n) {
+  final s = n.abs().toString();
+  String g;
+  if (s.length <= 3) {
+    g = s;
+  } else {
+    final head = s.substring(0, s.length - 3), tail = s.substring(s.length - 3);
+    final parts = <String>[];
+    for (var i = head.length; i > 0; i -= 2) {
+      parts.insert(0, head.substring(i - 2 < 0 ? 0 : i - 2, i));
+    }
+    g = '${parts.join(',')},$tail';
+  }
+  return '${n < 0 ? '−' : ''}₹$g';
+}
+
+/// Wallet reward of one complaint (PENDING / CREDITED / NOT_ELIGIBLE / WITHHELD / REVERSED).
+class RewardPill extends StatelessWidget {
+  const RewardPill(this.reward, {super.key});
+  final Map? reward;
+  @override
+  Widget build(BuildContext context) {
+    final r = reward;
+    if (r == null) return const SizedBox.shrink();
+    final l = tr(context);
+    final amount = money((r['amount_inr'] as num).toInt());
+    return switch (r['status']) {
+      'CREDITED' => Pill(l.rewardCredited(amount), NS.sage, light: true),
+      'PENDING' => Pill(l.rewardPending, NS.mustard, light: true),
+      'REVERSED' => Pill(l.rewardReversed, NS.red, light: true),
+      _ => Pill(l.rewardNone, NS.muted, light: true),
+    };
+  }
+}
+
 class SeverityPill extends StatelessWidget {
   const SeverityPill(this.severity, {super.key});
   final String severity;

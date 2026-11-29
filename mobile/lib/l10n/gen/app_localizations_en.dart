@@ -437,4 +437,86 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aadhaarDemoNote =>
       'Demo build: Aadhaar is checked for format only.';
+
+  @override
+  String get wallet => 'Wallet';
+
+  @override
+  String get walletBalance => 'Balance';
+
+  @override
+  String get walletDemo =>
+      'Demo money for this showcase. It can\'t be withdrawn.';
+
+  @override
+  String get walletEarned => 'Earned';
+
+  @override
+  String get walletTakenBack => 'Taken back';
+
+  @override
+  String get walletWaiting => 'Waiting for a check';
+
+  @override
+  String walletHowTitle(String amount) {
+    return 'How to earn $amount';
+  }
+
+  @override
+  String get walletRule1 =>
+      'Be the first to report the problem. Later reports of the same problem are linked to yours and don\'t earn.';
+
+  @override
+  String get walletRule2 =>
+      'Take at least one photo with the camera, not only from the gallery.';
+
+  @override
+  String walletRule3(String days) {
+    return 'Report real problems. The same problem again at the same spot within $days days, a reused photo or a staged scene earns nothing.';
+  }
+
+  @override
+  String walletRule4(String area, String days, String daily, String monthly) {
+    return 'At most one reward per area ($area m) every $days days, $daily a day and $monthly a month.';
+  }
+
+  @override
+  String get walletRule5 =>
+      'If the complaint is later found not genuine, the reward is taken back.';
+
+  @override
+  String get walletHistory => 'History';
+
+  @override
+  String get walletNone => 'No rewards yet. Report a problem to start.';
+
+  @override
+  String get walletReward => 'Reward';
+
+  @override
+  String get walletReversal => 'Taken back';
+
+  @override
+  String walletBalanceAfter(String amount) {
+    return 'Balance after: $amount';
+  }
+
+  @override
+  String get rewardPending => 'Reward: waiting for the department\'s check';
+
+  @override
+  String rewardCredited(String amount) {
+    return '$amount earned';
+  }
+
+  @override
+  String get rewardNone => 'No reward';
+
+  @override
+  String get rewardReversed => 'Reward taken back';
+
+  @override
+  String rewardTip(String amount) {
+    return 'If the department accepts it and you were the first to report it, $amount goes to your wallet.';
+  }
 }
