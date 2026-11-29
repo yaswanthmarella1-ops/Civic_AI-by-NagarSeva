@@ -6,17 +6,17 @@ const E = ST.esc;
 
 const TABS = {
   DEPT_ADMIN: [["new", "New"], ["review", "Under review"], ["assigned", "Assigned"], ["in_progress", "In progress"],
-    ["overdue", "Overdue"], ["resolved", "Resolved"], ["rejected", "Rejected"], ["duplicates", "Linked reports"]],
+    ["overdue", "Overdue"], ["escalated", "Escalated"], ["resolved", "Resolved"], ["rejected", "Rejected"], ["duplicates", "Linked reports"]],
   FIELD_WORKER: [["assigned", "My jobs"], ["in_progress", "In progress"], ["resolved", "Done"]],
-  TRIAGE_OFFICER: [["new", "Needs a department"], ["transfers", "Transfer requests"], ["rejected", "Rejected"], ["all", "All"]],
-  CENTRAL_ADMIN: [["open", "Open"], ["overdue", "Overdue"], ["transfers", "Transfer requests"], ["resolved", "Resolved"],
+  TRIAGE_OFFICER: [["new", "Needs a department"], ["escalated", "Escalated"], ["transfers", "Transfer requests"], ["rejected", "Rejected"], ["all", "All"]],
+  CENTRAL_ADMIN: [["open", "Open"], ["overdue", "Overdue"], ["escalated", "Escalated"], ["transfers", "Transfer requests"], ["resolved", "Resolved"],
     ["rejected", "Rejected"], ["duplicates", "Linked reports"], ["all", "All"]],
 };
 const LEAD = {
   DEPT_ADMIN: "Check each new complaint, assign a field worker, and close it with an 'after' photo.",
   FIELD_WORKER: "Jobs assigned to you. Start work on site, then upload an 'after' photo when it's fixed.",
   TRIAGE_OFFICER: "Complaints the AI was not sure about. Pick the right problem type to send it to one department.",
-  CENTRAL_ADMIN: "All departments (read-only). You can approve or deny transfer requests.",
+  CENTRAL_ADMIN: "Every department. Escalate a complaint that is taking too long, and approve or deny transfer requests.",
 };
 
 function show(msg, kind = "err") {
@@ -55,7 +55,9 @@ async function refreshTop() {
   try {
     const k = await ST.api("/api/staff/kpis");
     const tiles = [["New", k.new], ["Overdue", k.overdue], ["Assigned / in progress", k.in_progress], ["Resolved today", k.resolved_today]];
-    $("kpis").innerHTML = tiles.map(([l, v]) => `<div class="kpi"><small>${l}</small><b>${v}</b></div>`).join("");
+    if (k.escalated) tiles.push(["Escalated by central", k.escalated]);  // only shown while something is escalated
+    $("kpis").classList.toggle("five", tiles.length === 5);
+    $("kpis").innerHTML = tiles.map(([l, v]) => `<div class="kpi${l.startsWith("Escalated") ? " esc" : ""}"><small>${l}</small><b>${v}</b></div>`).join("");
     if (!$("bell").classList.contains("hidden")) {
       const n = await ST.api("/api/staff/notifications");
       $("unread").textContent = n.unread;
@@ -94,7 +96,7 @@ async function loadList(quiet = false) {
 function renderList() {
   const rows = S.rows;
   if (!rows.length) { $("list").innerHTML = `<div class="empty">Nothing here right now.</div>`; return; }
-  const showStatus = ["overdue", "open", "all", "duplicates", "resolved"].includes(S.tab);
+  const showStatus = ["overdue", "open", "all", "duplicates", "resolved", "escalated"].includes(S.tab);
   const showDept = S.me.role === "CENTRAL_ADMIN";
   $("list").innerHTML = `<table class="grid"><thead><tr>
       <th>ID</th><th>Problem (AI)</th><th class="hide-sm">Ward</th><th>Severity</th><th class="hide-sm">Reports</th>
@@ -102,10 +104,11 @@ function renderList() {
     </tr></thead><tbody>${rows.map(r => {
       const open = !["RESOLVED", "REJECTED", "CLOSED"].includes(r.status) && !r.is_duplicate;
       const sla = ST.slaLeft(r.sla_deadline, open);
-      return `<tr data-id="${E(r.complaint_id)}" class="${S.sel === r.complaint_id ? "sel" : ""}">
+      return `<tr data-id="${E(r.complaint_id)}" class="${S.sel === r.complaint_id ? "sel" : ""}${r.escalated ? " esc" : ""}">
         <td class="id">${E(r.complaint_id)}${r.is_duplicate ? `<br><span class="muted">→ ${E(r.master_complaint_id)}</span>` : ""}</td>
         <td>${E(r.category_label)} <span class="muted">${Math.round(r.confidence * 100)}%</span>
             ${r.legitimacy && r.legitimacy !== "GREEN" ? ` <span class="legit ${E(r.legitimacy)}">${E(r.legitimacy)}</span>` : ""}
+            ${r.escalated ? ` <span class="esc-badge" title="Escalated by central ${E(ST.ago(r.escalated_at))} ago">Escalated</span>` : ""}
             <span class="sum"><br><span class="muted" style="font-size:13px">${E(r.ai_summary || "")}</span></span></td>
         <td class="hide-sm">${E(r.ward || "—")}</td>
         <td><span class="sev ${E(r.severity)}">${E(r.severity)}</span></td>
@@ -183,6 +186,8 @@ function renderDetail() {
       <span class="${sla.late ? "late" : "muted"}" style="font-size:14px">${E(sla.text)}</span></p>
     <div id="pmsg" class="alert hidden" role="status"></div>
     ${d.is_duplicate ? `<div class="alert demo">Linked report. It follows <b>${E(d.master_complaint_id)}</b>; act on that complaint.</div>` : ""}
+    ${escalationBanner(d)}
+    ${stageHtml(d)}
 
     <h3>Citizen's photos</h3>
     <div class="gallery">${before.map(i => `<figure><img src="${imgSrc(i)}" alt="citizen photo" data-zoom></figure>`).join("")}</div>
@@ -228,6 +233,9 @@ function renderDetail() {
           ? `<button class="ghost small" data-link="${E(n.complaint_id)}">Link as duplicate</button>` : ""}</li>`).join("")}</ul>` : ""}
     ${d.linked_reports.length ? `<h3>Linked reports (${d.linked_reports.length})</h3><ul class="mini-list">${d.linked_reports.map(l => `<li>
         <span><b>${E(l.complaint_id)}</b> · ${E(l.description.slice(0, 80))}</span><span class="muted">${ST.ago(l.created_at)}</span></li>`).join("")}</ul>` : ""}
+    ${d.escalations.length ? `<h3>Escalations (${d.escalations.length})</h3><ul class="mini-list">${d.escalations.map(x => `<li>
+        <span>“${E(x.reason)}” <span class="muted">· ${E(x.raised_by)} · ${ST.when(x.created_at)}</span></span>
+        <span class="chip">${x.cleared_at ? `Cleared: ${E(x.cleared_how || "")}` : "Waiting"}</span></li>`).join("")}</ul>` : ""}
     ${d.transfers.length ? `<h3>Transfer requests</h3><ul class="mini-list">${d.transfers.map(t => `<li>
         <span>${E(t.from)} → ${E(t.to)}: “${E(t.reason)}”</span><span class="chip">${E(t.status)}</span></li>`).join("")}</ul>` : ""}
     ${rev.verdict ? `<h3>Review</h3><p style="margin:0">${E(rev.verdict)} by ${E(rev.reviewed_by || "")}${rev.reason ? ": " + E(rev.reason) : ""}
@@ -247,6 +255,23 @@ function renderDetail() {
     doAction("link-duplicate", { master_complaint_id: b.dataset.link }, "Linked as a duplicate. The citizen will follow the original."));
   bindActions();
   drawMap(d);
+}
+
+function escalationBanner(d) {
+  const x = d.escalated && d.escalations.find(e => !e.cleared_at);
+  if (!x) return "";
+  const who = S.me.role === "CENTRAL_ADMIN" ? "You escalated this" : "Escalated by central";
+  return `<div class="alert err esc-banner"><b>${who}</b> · ${E(ST.ago(x.created_at))} ago · ${E(x.raised_by)}
+    <br>“${E(x.reason)}”${S.me.role === "CENTRAL_ADMIN" ? "" : `<br><small>Act on it now. It stays at the top of your list until you do.</small>`}</div>`;
+}
+
+function stageHtml(d) {
+  const s = d.stage;
+  if (!s || !s.open) return "";
+  return `<div class="stage-box${s.stuck ? " stuck" : ""}">
+    <div><small>Waiting on</small><b>${E(s.waiting_on || "—")}</b></div>
+    <div><small>In this stage</small><b>${ST.span(s.in_stage_hours)}</b>${s.limit_hours ? ` <span class="muted">(limit ${s.limit_hours} h)</span>` : ""}</div>
+    ${s.stuck ? `<div class="late">Stuck: ${E(s.reasons.join(" · "))}</div>` : ""}</div>`;
 }
 
 function workerOptions(d, placeholder) {
@@ -289,6 +314,13 @@ function actionsHtml(d) {
       <input id="tReason" type="text" placeholder="Reason" maxlength="300" style="margin-top:8px">
       <button class="ghost small" id="aTransfer" style="margin-top:8px">Request transfer</button>
       <p class="hint">The triage desk approves transfers. It stays with you until then.</p></div>`);
+  if (a.has("escalate")) {
+    const dept = S.meta.departments.find(x => x.code === d.department)?.name || d.department;
+    parts.push(`<div class="act"><label for="eReason">Taking too long? Escalate to ${E(dept)}</label>
+      <textarea id="eReason" placeholder="e.g. No action for 3 days on a live wire near a school. Please fix today." style="min-height:60px"></textarea>
+      <button class="warn small" id="aEscalate" style="margin-top:8px">Escalate</button>
+      <p class="hint">The department${d.assigned_to ? " and the assigned field worker are" : " is"} alerted. It stays at the top of their list until they act.</p></div>`);
+  }
   return `<h3>Actions</h3><div class="actions">${parts.join("")}</div>`;
 }
 
@@ -303,6 +335,7 @@ function bindActions() {
   on("aTransfer", () => doAction("transfer-request", { to_department: $("tDept").value, reason: $("tReason").value },
     "Transfer requested. The triage desk will decide."));
   on("aResolve", resolveAction);
+  on("aEscalate", () => doAction("escalate", { reason: $("eReason").value }, "Escalated. The department has been alerted."));
 }
 
 async function doAction(path, body, okMsg, leaves = false) {

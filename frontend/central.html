@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CivicAI · Central dashboard</title>
+  <title>CivicAI · Super admin</title>
   <link rel="stylesheet" href="/assets/leaflet/leaflet.css">
   <link rel="icon" type="image/png" href="/assets/brand/favicon.png">
   <meta name="theme-color" content="#F4F6F1">
@@ -16,12 +16,57 @@
   <nav><a href="/admin">Browse complaints</a><a href="#" id="logout">Log out</a></nav>
 </header>
 <main>
-  <p class="eyebrow">Central dashboard</p>
+  <p class="eyebrow">Super admin · central dashboard</p>
   <h1>City <em>overview</em></h1>
-  <p class="lead">All departments, live. Updates every minute. <span id="stamp" class="muted"></span></p>
+  <p class="lead">Every complaint in every department: where it is, who has to act, and what is stuck. Updates every minute. <span id="stamp" class="muted"></span></p>
   <div class="kpis" id="tiles"></div>
   <div class="kpis" id="tiles2"></div>
-  <div id="msg" class="alert hidden"></div>
+  <div id="msg" class="alert hidden" role="status"></div>
+
+  <section class="card">
+    <h2 class="sec-title">Where complaints are stuck</h2>
+    <p class="hint" style="margin:0 0 12px">Open complaints by department and stage. <b class="late">Red</b> = stuck: past its fix-by time, or longer in
+      that stage than allowed (<span id="limits"></span>). Tap a number to see those complaints.</p>
+    <div style="overflow-x:auto"><div id="matrix"></div></div>
+  </section>
+
+  <section class="card" id="trackerCard">
+    <div class="row" style="justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px">
+      <h2 class="sec-title">Every complaint</h2>
+      <div class="seg-toggle" role="group" aria-label="Which complaints">
+        <button type="button" data-scope="open" class="on">Open</button><button type="button" data-scope="all">All, including closed</button>
+      </div>
+    </div>
+    <p class="hint" style="margin:0 0 12px">Stuck first. <b>Escalate</b> sends the owner department (and the assigned field worker) an alert that it is
+      taking too long; it stays at the top of their list until they act. The citizen is not told.</p>
+    <div class="filters">
+      <input type="search" id="fText" placeholder="Search ID or problem" aria-label="Search by complaint ID or problem">
+      <select id="fDept" aria-label="Department"></select>
+      <select id="fStage" aria-label="Stage"></select>
+      <label class="chk"><input type="checkbox" id="fStuck"> Stuck only</label>
+      <label class="chk"><input type="checkbox" id="fEsc"> Escalated only</label>
+      <button type="button" class="ghost small" id="fClear" style="flex:0 0 auto">Clear</button>
+    </div>
+    <p class="hint" id="count" style="margin:0 0 8px"></p>
+    <div style="overflow-x:auto"><div id="tracker"></div></div>
+    <div style="text-align:center;margin-top:10px"><button type="button" class="ghost small hidden" id="more">Show more</button></div>
+  </section>
+
+  <section class="card">
+    <div class="row" style="justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px">
+      <h2 class="sec-title">Map</h2>
+      <div class="seg-toggle" role="group" aria-label="Map view">
+        <button type="button" data-map="each" class="on">Each complaint</button><button type="button" data-map="hot">Hotspots</button>
+      </div>
+    </div>
+    <div class="map-legend" id="legendEach">
+      <span><i style="background:#B2472A"></i>Stuck</span><span><i style="background:#2E6DB4"></i>On track</span>
+      <span><i style="background:#C98512;box-shadow:0 0 0 2px #0B1733"></i>Escalated</span><span><i style="background:#9AA6BA"></i>Closed</span>
+      <span class="muted">Follows the filters above. Tap a dot for details.</span>
+    </div>
+    <p class="hint hidden" id="legendHot" style="margin:0 0 10px">Each circle groups open complaints within about 300 m. Bigger circle, more complaints.</p>
+    <div id="allMap"></div>
+  </section>
 
   <div class="two">
     <section class="card">
@@ -39,12 +84,6 @@
   </div>
 
   <section class="card">
-    <h2 class="sec-title">Hotspots: where open complaints cluster</h2>
-    <p class="hint" style="margin:0 0 12px">Each circle groups open complaints within about 300 m. Bigger circle, more complaints. Tap a circle for details.</p>
-    <div id="hotMap"></div>
-  </section>
-
-  <section class="card">
     <h2 class="sec-title">Transfer requests waiting</h2>
     <p class="hint" style="margin:0 0 12px">A department says a complaint belongs to another department. Approve to move it.</p>
     <div id="transfers"></div>
@@ -55,24 +94,158 @@
 <script src="/assets/staff.js"></script>
 <script>
   const $ = id => document.getElementById(id), E = ST.esc;
-  const ON_TIME = "#2E6DB4", OVERDUE = "#B2472A";
+  const ON_TIME = "#2E6DB4", OVERDUE = "#B2472A", STUCK = "#B2472A", ESCALATED = "#C98512", CLOSED = "#9AA6BA";
+  const STAGE_LABEL = { NEW: "New", UNDER_REVIEW: "Under review", ASSIGNED: "Assigned", IN_PROGRESS: "In progress" };
+  const PAGE = 150;
+  const S = { scope: "open", track: null, summary: null, shown: PAGE, mapView: "each", formOpen: null };
   let map, layer;
 
+  // ---------------------------------------------------------------- small helpers
+  function say(text, kind = "err") { const m = $("msg"); m.className = "alert " + kind; m.textContent = text; }
   function tip(e, html) {
     const t = $("tip"); if (!html) return t.classList.add("hidden");
     t.innerHTML = html; t.classList.remove("hidden");
     t.style.left = Math.min(e.clientX + 14, innerWidth - t.offsetWidth - 8) + "px"; t.style.top = (e.clientY + 14) + "px";
   }
   function bindTips(root) {
-    root.querySelectorAll("[data-tip]").forEach(el => {
-      el.onmousemove = e => tip(e, el.dataset.tip); el.onmouseleave = e => tip(e, null);
+    root.querySelectorAll("[data-tip]").forEach(el => { el.onmousemove = e => tip(e, el.dataset.tip); el.onmouseleave = e => tip(e, null); });
+  }
+  function tiles(id, list) {
+    $(id).innerHTML = list.map(([l, v, cls]) => `<div class="kpi${cls ? " " + cls : ""}"><small>${E(l)}</small><b>${E(v)}</b></div>`).join("");
+  }
+  const stageLabel = i => STAGE_LABEL[i.stage] || ST.STATUS_LABEL[i.stage] || i.stage;
+  const deptName = code => (S.track?.matrix.find(r => r.department === code) || {}).name || code;
+  const openLink = id => `/admin?tab=all&open=${encodeURIComponent(id)}`;
+
+  // ---------------------------------------------------------------- where is it stuck (department x stage)
+  function renderMatrix() {
+    const t = S.track, f = filters();
+    $("limits").textContent = Object.entries(t.limits).filter(([k]) => k !== "REOPENED")
+      .map(([k, h]) => `${(STAGE_LABEL[k] || ST.STATUS_LABEL[k] || k).toLowerCase()} ${h} h`).join(", ").replace("registered", "new");
+    const rows = t.matrix.filter(r => r.open);
+    if (!rows.length) { $("matrix").innerHTML = `<p class="muted">No open complaints.</p>`; return; }
+    const cell = (r, st) => {
+      const c = r.cells[st], on = f.dept === r.department && f.stage === st;
+      return `<td class="cell${c.count ? "" : " zero"}${on ? " on" : ""}" ${c.count ? `data-dept="${E(r.department)}" data-stage="${st}" tabindex="0" role="button"
+        aria-label="${E(r.name)}, ${STAGE_LABEL[st]}: ${c.count} open, ${c.stuck} stuck"` : ""}>
+        <b>${c.count || "·"}</b>${c.stuck ? `<span class="stuckn">${c.stuck} stuck</span>` : ""}</td>`;
+    };
+    $("matrix").innerHTML = `<table class="grid matrix"><thead><tr><th>Department</th>${t.stages.map(s => `<th style="text-align:center">${STAGE_LABEL[s]}</th>`).join("")}
+      <th style="text-align:center">Open</th><th style="text-align:center">Stuck</th></tr></thead><tbody>${rows.map(r => `<tr>
+        <td><b>${E(r.name)}</b></td>${t.stages.map(s => cell(r, s)).join("")}
+        <td style="text-align:center">${r.open}</td><td style="text-align:center" class="${r.stuck ? "late" : "muted"}">${r.stuck}</td></tr>`).join("")}</tbody></table>`;
+    const pick = el => {
+      $("fDept").value = el.dataset.dept; $("fStage").value = el.dataset.stage; $("fStuck").checked = false; S.shown = PAGE;
+      render(); $("trackerCard").scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    $("matrix").querySelectorAll("td[data-dept]").forEach(el => {
+      el.onclick = () => pick(el);
+      el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(el); } };
     });
   }
 
-  function tiles(id, list) {
-    $(id).innerHTML = list.map(([l, v]) => `<div class="kpi"><small>${E(l)}</small><b>${E(v)}</b></div>`).join("");
+  // ---------------------------------------------------------------- every complaint
+  function filters() {
+    return { text: $("fText").value.trim().toLowerCase(), dept: $("fDept").value, stage: $("fStage").value,
+             stuck: $("fStuck").checked, esc: $("fEsc").checked };
+  }
+  function filtered() {
+    const f = filters();
+    return S.track.items.filter(i =>
+      (!f.dept || i.department === f.dept) && (!f.stage || i.stage === f.stage) && (!f.stuck || i.stuck) && (!f.esc || i.escalated) &&
+      (!f.text || i.complaint_id.toLowerCase().includes(f.text) || (i.category_label || "").toLowerCase().includes(f.text)
+        || (i.ai_summary || "").toLowerCase().includes(f.text)))
+      .sort((a, b) => (b.open - a.open) || (b.stuck - a.stuck) || ((b.in_stage_hours || 0) - (a.in_stage_hours || 0)));
   }
 
+  function renderTracker(list) {
+    $("count").textContent = `Showing ${Math.min(list.length, S.shown)} of ${list.length}` +
+      (list.length !== S.track.items.length ? ` (filtered from ${S.track.items.length})` : "");
+    if (!list.length) { $("tracker").innerHTML = `<div class="empty">Nothing matches.</div>`; $("more").classList.add("hidden"); return; }
+    $("tracker").innerHTML = `<table class="grid"><thead><tr><th>Complaint</th><th class="hide-sm">Department</th><th>Stage</th>
+      <th class="hide-sm">Waiting on</th><th>In stage</th><th class="hide-sm">Fix-by</th><th></th></tr></thead><tbody>${list.slice(0, S.shown).map(i => {
+        const sla = ST.slaLeft(i.sla_deadline, i.open);
+        return `<tr data-id="${E(i.complaint_id)}" class="${i.escalated ? "esc" : ""}">
+          <td><span class="id">${E(i.complaint_id)}</span><br>${E(i.category_label)} <span class="sev ${E(i.severity)}">${E(i.severity)}</span>
+            ${i.escalated ? ` <span class="esc-badge" title="Escalated ${E(ST.ago(i.escalated_at))} ago">Escalated${i.escalation_count > 1 ? " ×" + i.escalation_count : ""}</span>` : ""}
+            ${i.stuck ? `<br><span class="late" style="font-size:13px">Stuck: ${E(i.reasons.join(" · "))}</span>` : ""}</td>
+          <td class="hide-sm">${E(i.department_name)}${i.assigned_to ? `<br><span class="muted" style="font-size:13px">${E(i.assigned_to)}</span>` : ""}</td>
+          <td><span class="chip ${E(i.status)}">${E(stageLabel(i))}</span></td>
+          <td class="hide-sm" style="font-size:13.5px">${E(i.waiting_on || "—")}</td>
+          <td class="${i.stuck ? "late" : ""}">${i.open ? ST.span(i.in_stage_hours) : "—"}</td>
+          <td class="hide-sm"><span class="${sla.late ? "late" : "muted"}">${E(sla.text)}</span></td>
+          <td style="white-space:nowrap">${i.open ? `<button type="button" class="${i.stuck ? "warn" : "ghost"} small" data-esc>Escalate</button>` : ""}
+            <a class="btn small ghost" href="${openLink(i.complaint_id)}" style="background:#fff;color:var(--ink);border:1px solid var(--mist)">Open</a></td></tr>
+          ${S.formOpen === i.complaint_id ? escForm(i) : ""}`;
+      }).join("")}</tbody></table>`;
+    $("more").classList.toggle("hidden", list.length <= S.shown);
+  }
+
+  function escForm(i) {
+    return `<tr class="esc-row"><td colspan="7" style="cursor:default;background:var(--danger-soft)">
+      <label for="escReason"><b>Escalate ${E(i.complaint_id)} to ${E(i.department_name)}</b> <span class="muted">(the department${i.assigned_to ? " and " + E(i.assigned_to) : ""} will be alerted)</span></label>
+      <div class="esc-form"><textarea id="escReason" maxlength="1000" placeholder="Why is this taking too long? e.g. ${i.in_stage_hours ? `${ST.span(i.in_stage_hours)} with no action. ` : ""}Please act today."></textarea>
+      <div class="row" style="margin-top:8px"><button type="button" class="warn small" data-send="${E(i.complaint_id)}" style="flex:0 0 auto">Send escalation</button>
+        <button type="button" class="ghost small" data-cancel style="flex:0 0 auto">Cancel</button></div></div></td></tr>`;
+  }
+
+  $("tracker").onclick = async e => {
+    const tr = e.target.closest("tr[data-id]");
+    if (e.target.closest("[data-esc]") && tr) {
+      S.formOpen = S.formOpen === tr.dataset.id ? null : tr.dataset.id;
+      render(); $("escReason")?.focus(); return;
+    }
+    if (e.target.closest("[data-cancel]")) { S.formOpen = null; render(); return; }
+    const send = e.target.closest("[data-send]");
+    if (send) {
+      send.disabled = true;
+      try {
+        await ST.api(`/api/staff/complaints/${encodeURIComponent(send.dataset.send)}/escalate`,
+          { method: "POST", json: { reason: $("escReason").value } });
+        say(`Escalated ${send.dataset.send}. ${deptName(S.track.items.find(i => i.complaint_id === send.dataset.send)?.department)} has been alerted.`, "ok");
+        S.formOpen = null; load();
+      } catch (err) { say(err.message); send.disabled = false; }
+    }
+  };
+
+  // ---------------------------------------------------------------- map
+  function drawMap(list) {
+    if (!map) {
+      map = L.map("allMap").setView([17.44, 78.35], 12);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+    }
+    if (layer) layer.remove();
+    layer = L.layerGroup().addTo(map);
+    $("legendEach").classList.toggle("hidden", S.mapView !== "each");
+    $("legendHot").classList.toggle("hidden", S.mapView === "each");
+    let pts = [];
+    if (S.mapView === "each") {
+      list.forEach(i => {
+        const color = !i.open ? CLOSED : i.escalated ? ESCALATED : i.stuck ? STUCK : ON_TIME;
+        L.circleMarker([i.latitude, i.longitude], { radius: i.escalated ? 9 : 7, color: i.escalated ? "#0B1733" : "#fff",
+          weight: i.escalated ? 3 : 2, fillColor: color, fillOpacity: .9 })
+          .bindPopup(`<b>${E(i.complaint_id)}</b><br>${E(i.category_label)} · ${E(i.department_name)}<br>
+            ${E(stageLabel(i))}${i.open ? ` · ${ST.span(i.in_stage_hours)} in this stage` : ""}<br>
+            ${i.waiting_on ? `<span>Waiting on: ${E(i.waiting_on)}</span><br>` : ""}
+            ${i.stuck ? `<b style="color:${STUCK}">Stuck: ${E(i.reasons.join(" · "))}</b><br>` : ""}
+            ${i.escalated ? `<b style="color:${ESCALATED}">Escalated</b><br>` : ""}<a href="${openLink(i.complaint_id)}">Open</a>`)
+          .addTo(layer);
+        pts.push([i.latitude, i.longitude]);
+      });
+    } else {
+      const spots = S.summary.hotspots, max = Math.max(1, ...spots.map(s => s.count));
+      spots.forEach(s => {
+        L.circleMarker([s.lat, s.lng], { radius: 8 + 22 * Math.sqrt(s.count / max), color: "#fff", weight: 2, fillColor: "#F2683A", fillOpacity: .75 })
+          .bindPopup(`<b>${s.count} open complaint${s.count > 1 ? "s" : ""}</b><br>Mostly: ${E(s.top_category_label)}<br>${s.reporters} citizens reported`)
+          .addTo(layer);
+        pts.push([s.lat, s.lng]);
+      });
+    }
+    const key = S.mapView + "|" + JSON.stringify(filters()) + "|" + S.scope;
+    if (pts.length && map._fitKey !== key) { map.fitBounds(pts, { padding: [30, 30], maxZoom: 15 }); map._fitKey = key; }
+  }
+
+  // ---------------------------------------------------------------- existing overview parts
   function deptChart(rows) {
     rows = rows.filter(r => r.open || r.resolved).sort((a, b) => b.open - a.open);
     const max = Math.max(1, ...rows.map(r => r.open));
@@ -100,24 +273,6 @@
     bindTips($("catChart"));
   }
 
-  function hotMap(spots) {
-    if (!map) {
-      map = L.map("hotMap").setView([17.44, 78.35], 12);
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
-    }
-    if (layer) layer.remove();
-    layer = L.layerGroup().addTo(map);
-    if (!spots.length) return;
-    const max = Math.max(...spots.map(s => s.count));
-    spots.forEach(s => {
-      L.circleMarker([s.lat, s.lng], { radius: 8 + 22 * Math.sqrt(s.count / max), color: "#fff", weight: 2,
-        fillColor: "#F2683A", fillOpacity: .75 })
-        .bindPopup(`<b>${s.count} open complaint${s.count > 1 ? "s" : ""}</b><br>Mostly: ${E(s.top_category_label)}<br>${s.reporters} citizens reported`)
-        .addTo(layer);
-    });
-    if (!map._fitted) { map.fitBounds(spots.map(s => [s.lat, s.lng]), { padding: [30, 30], maxZoom: 15 }); map._fitted = true; }
-  }
-
   function transfers(rows) {
     $("transfers").innerHTML = rows.length ? rows.map(t => `<div class="mini-list" data-tid="${t.id}" style="border-top:1px solid var(--line);padding:10px 0">
         <div><b>${E(t.complaint_id)}</b> · ${E(t.category_label || "")} · ${E(t.from_name)} → <b>${E(t.to_name)}</b>
@@ -138,25 +293,59 @@
       await ST.api(`/api/staff/transfers/${row.dataset.tid}/${approve ? "approve" : "deny"}`,
         { method: "POST", json: { note: row.querySelector("[data-note]").value } });
       load();
-    } catch (err) { const m = $("msg"); m.className = "alert err"; m.textContent = err.message; e.target.disabled = false; }
+    } catch (err) { say(err.message); e.target.disabled = false; }
   };
+
+  // ---------------------------------------------------------------- filters, toggles, loading
+  function fillFilters() {
+    const keepD = $("fDept").value, keepS = $("fStage").value;
+    $("fDept").innerHTML = `<option value="">All departments</option>` +
+      S.track.matrix.map(r => `<option value="${E(r.department)}">${E(r.name)}</option>`).join("");
+    $("fStage").innerHTML = `<option value="">All stages</option>` +
+      S.track.stages.map(s => `<option value="${s}">${STAGE_LABEL[s]}</option>`).join("") +
+      (S.scope === "all" ? ["RESOLVED", "CLOSED", "REJECTED"].map(s => `<option value="${s}">${ST.STATUS_LABEL[s]}</option>`).join("") : "");
+    $("fDept").value = keepD; $("fStage").value = [...$("fStage").options].some(o => o.value === keepS) ? keepS : "";
+  }
+
+  function render() {
+    const list = filtered();
+    renderMatrix(); renderTracker(list); drawMap(list);
+  }
+
+  ["fText", "fDept", "fStage", "fStuck", "fEsc"].forEach(id => $(id).addEventListener(id === "fText" ? "input" : "change", () => { S.shown = PAGE; render(); }));
+  $("fClear").onclick = () => { $("fText").value = ""; $("fDept").value = ""; $("fStage").value = ""; $("fStuck").checked = false; $("fEsc").checked = false; render(); };
+  $("more").onclick = () => { S.shown += PAGE; render(); };
+  document.querySelectorAll("[data-scope]").forEach(b => b.onclick = () => {
+    S.scope = b.dataset.scope; document.querySelectorAll("[data-scope]").forEach(x => x.classList.toggle("on", x === b)); load();
+  });
+  document.querySelectorAll("[data-map]").forEach(b => b.onclick = () => {
+    S.mapView = b.dataset.map; document.querySelectorAll("[data-map]").forEach(x => x.classList.toggle("on", x === b)); drawMap(filtered());
+  });
 
   async function load() {
     try {
-      const s = await ST.api("/api/staff/central/summary"), t = s.totals;
-      tiles("tiles", [["Open", t.open], ["Overdue", t.overdue], ["Resolved", t.resolved], ["Waiting for triage", t.needs_triage]]);
-      tiles("tiles2", [["All complaints", t.complaints], ["Average fix time", t.avg_fix_hours != null ? `${t.avg_fix_hours} h` : "—"],
-        ["Reopen rate", t.reopen_rate != null ? `${Math.round(t.reopen_rate * 100)}%` : "—"], ["Duplicate reports merged", t.duplicates_linked]]);
-      deptChart(s.departments); catChart(s.categories); hotMap(s.hotspots); transfers(s.pending_transfers);
+      const [s, t] = await Promise.all([ST.api("/api/staff/central/summary"), ST.api(`/api/staff/central/tracker?scope=${S.scope}`)]);
+      S.summary = s; S.track = t;
+      const a = s.totals, k = t.totals;
+      tiles("tiles", [["Open", a.open], ["Stuck", k.stuck, k.stuck ? "esc" : ""], ["Overdue", a.overdue], ["Escalated, waiting", k.escalated]]);
+      tiles("tiles2", [["Resolved", a.resolved], ["Waiting for triage", a.needs_triage],
+        ["Average fix time", a.avg_fix_hours != null ? `${a.avg_fix_hours} h` : "—"],
+        ["Reopen rate", a.reopen_rate != null ? `${Math.round(a.reopen_rate * 100)}%` : "—"]]);
+      fillFilters();
+      if (!(S.formOpen && $("escReason") && $("escReason").value)) render();  // don't wipe a half-written escalation
+      else { renderMatrix(); }
+      deptChart(s.departments); catChart(s.categories); transfers(s.pending_transfers);
       $("stamp").textContent = "Last update " + new Date().toLocaleTimeString();
-    } catch (e) { const m = $("msg"); m.className = "alert err"; m.textContent = e.message; }
+    } catch (e) { say(e.message); }
   }
 
   (async () => {
     const me = await ST.api("/api/staff/me");
     if (me.role !== "CENTRAL_ADMIN") { location.href = "/admin"; return; }
-    $("desk").innerHTML = `<b>${E(me.display_name)}</b> · Central admin`;
+    $("desk").innerHTML = `<b>${E(me.display_name)}</b> · Super admin`;
     $("logout").onclick = e => { e.preventDefault(); ST.logout(); };
+    const q = new URLSearchParams(location.search);
+    if (q.get("stuck")) $("fStuck").checked = true;
     load(); setInterval(load, 60000);
   })();
 </script>

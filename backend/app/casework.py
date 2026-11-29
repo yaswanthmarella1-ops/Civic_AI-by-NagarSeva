@@ -24,10 +24,12 @@ from .config import settings
 from .departments import (CATEGORIES, DEPARTMENTS, OPEN_STATUSES, TRIAGE, bump_severity, department_for,
                           real_departments)
 from .image_utils import ImageError, hamming, is_too_blurry, is_too_dark, process_and_save
-from .models import Citizen, Complaint, ComplaintImage, Notification, StaffUser, StatusHistory, TransferRequest
+from .models import (Citizen, Complaint, ComplaintImage, Escalation, Notification, StaffUser, StatusHistory,
+                     TransferRequest)
 from .notify import tell_citizen, tell_worker
 from .pipeline import SCHEMA, _haversine_m, find_reused_photo, parse_captures, photo_position
-from .workflow import STATUS_TEXT, can_start, check_action, check_transition, now, reopen_allowed_until, sla_deadline
+from .workflow import (STAGE_LIMIT_HOURS, STAGE_WAITING_ON, STATUS_TEXT, TRANSFER_WAITING_ON, TRIAGE_WAITING_ON,
+                       can_start, check_action, check_transition, now, reopen_allowed_until, sla_deadline)
 
 log = logging.getLogger("nagarseva.casework")
 IST = ZoneInfo("Asia/Kolkata")
@@ -88,6 +90,8 @@ def allowed_actions(db: Session, u: StaffUser, c: Complaint) -> list[str]:
         out.remove("start")
     if "link_duplicate" in out and c.reporter_count > 1:
         out.remove("link_duplicate")  # it already has reports linked to it
+    if u.role == "CENTRAL_ADMIN" and c.status in OPEN_STATUSES:
+        out.append("escalate")
     return out
 
 
@@ -161,7 +165,10 @@ def _history(db: Session, c: Complaint, actor: str, note: str | None = None, cit
 def _set_status(db: Session, c: Complaint, new: str, actor: str, note: str | None = None,
                 citizen_note: str | None = None) -> None:
     check_transition(c.status, new)
+    if new != c.status:
+        c.stage_since = now()
     c.status = new
+    _clear_escalation(db, c, actor, f"moved to {new}")
     _history(db, c, actor, note, citizen_note)
     if citizen_note:
         tell_citizen(db.get(Citizen, c.citizen_id), c.complaint_id, new, citizen_note)
@@ -181,6 +188,16 @@ def _mark_read(db: Session, dept: str | None, complaint_id: str) -> None:
 def _restart_sla(c: Complaint) -> None:
     c.routed_at = now()
     c.sla_deadline = sla_deadline(c.severity, c.routed_at)
+    c.stage_since = c.routed_at  # new desk (triage, transfer) or reopened: the stage clock starts again
+
+
+def _clear_escalation(db: Session, c: Complaint, actor: str, how: str) -> None:
+    """The department acted on an escalated complaint: it is no longer marked."""
+    if c.escalated_at is None:
+        return
+    db.execute(update(Escalation).where(Escalation.complaint_pk == c.id, Escalation.cleared_at.is_(None))
+               .values(cleared_at=now(), cleared_by=actor[:40], cleared_how=how[:120]))
+    c.escalated_at = None
 
 
 def _sync_duplicates(db: Session, master: Complaint, citizen_note: str | None = None) -> None:
@@ -338,6 +355,7 @@ def request_transfer(db: Session, u: StaffUser, c: Complaint, to_department: str
     db.add(TransferRequest(complaint_pk=c.id, from_department=c.department, to_department=to, reason=reason,
                            status="PENDING", requested_by=u.username))
     _notify(db, TRIAGE, c, "transfer_request")
+    _clear_escalation(db, c, u.username, f"transfer to {to} requested")
     _history(db, c, u.username, f"transfer to {to} requested: {reason}")
     try:
         return _finish(db, c)
@@ -410,6 +428,7 @@ def link_duplicate(db: Session, u: StaffUser, c: Complaint, master_id: str) -> C
     c.is_duplicate, c.master_complaint_id, c.routing_status = True, master.complaint_id, "LINKED_DUPLICATE"
     c.category, c.department, c.assigned_to = master.category, master.department, None
     c.status = master.status  # follows the master from now on (not a normal transition)
+    _clear_escalation(db, c, u.username, f"linked as duplicate of {master.complaint_id}")
     cn = f"Already reported as {master.complaint_id}. We linked your report to it."
     _history(db, c, u.username, f"linked as duplicate of {master.complaint_id} ({dist:.0f} m)", cn)
     tell_citizen(db.get(Citizen, c.citizen_id), c.complaint_id, c.status, cn)
@@ -424,6 +443,38 @@ def link_duplicate(db: Session, u: StaffUser, c: Complaint, master_id: str) -> C
     c.version += 1
     refresh_meta(c, duplicate={"distance_m": round(dist, 1), "linked_by": u.username,
                                "same_citizen": master.citizen_id == c.citizen_id})
+    db.commit()
+    db.refresh(c)
+    return c
+
+
+ESCALATE_AGAIN_AFTER = timedelta(hours=1)
+
+
+def escalate(db: Session, u: StaffUser, c: Complaint, reason: str) -> Complaint:
+    """Central official: tell the owner department (and the assigned worker) this is taking too long.
+
+    Not a status change: the workflow is untouched. The complaint is marked escalated (top of the department's
+    list, 'Escalated' tab) until the department next acts on it. The citizen is not told.
+    """
+    if u.role != "CENTRAL_ADMIN":
+        raise HTTPException(403, "Only central officials can escalate a complaint.")
+    if c.is_duplicate:
+        raise HTTPException(409, f"This report is linked to {c.master_complaint_id}. Escalate that complaint instead.")
+    if c.status not in OPEN_STATUSES:
+        raise HTTPException(409, f"Only open complaints can be escalated (this one is {c.status}).")
+    reason = _text(reason, "reason")
+    if c.escalated_at and now() - c.escalated_at < ESCALATE_AGAIN_AFTER:
+        mins = int((now() - c.escalated_at).total_seconds() // 60)
+        raise HTTPException(409, f"Already escalated {mins} min ago. Give the department time to act.")
+    db.add(Escalation(complaint_pk=c.id, department=c.department, status_at_raise=c.status, reason=reason,
+                      raised_by=u.username))
+    c.escalated_at = now()
+    c.escalation_count += 1
+    _history(db, c, u.username, f"escalated to {c.department}: {reason}")  # staff only, not shown to the citizen
+    _notify(db, c.department, c, "escalated")
+    if c.assigned_to and c.status in ("ASSIGNED", "IN_PROGRESS"):
+        tell_worker(db.get(StaffUser, c.assigned_to), c.complaint_id, "ESCALATED")
     db.commit()
     db.refresh(c)
     return c
@@ -488,6 +539,7 @@ TABS = {
     "resolved": lambda: Complaint.status.in_(("RESOLVED", "CLOSED")),
     "rejected": lambda: Complaint.status == "REJECTED",
     "overdue": _overdue_clause,
+    "escalated": lambda: Complaint.escalated_at.is_not(None),
     "open": lambda: Complaint.status.in_(OPEN_STATUSES),
     "all": lambda: True,
 }
@@ -514,6 +566,8 @@ def list_item(c: Complaint, workers: dict[int, StaffUser]) -> dict:
         "legitimacy": m.get("ai_flags", {}).get("legitimacy_level"), "is_duplicate": c.is_duplicate,
         "master_complaint_id": c.master_complaint_id, "routing_status": c.routing_status,
         "latitude": c.latitude, "longitude": c.longitude, "version": c.version,
+        "escalated": c.escalated_at is not None, "escalated_at": _iso(c.escalated_at),
+        "escalation_count": c.escalation_count, "stage_since": _iso(c.stage_since),
     }
 
 
@@ -524,8 +578,9 @@ def list_complaints(db: Session, u: StaffUser, tab: str = "new", limit: int = 30
         if tab not in TABS:
             raise HTTPException(400, "Unknown tab.")
         q = select(Complaint).where(_scope(u), TABS[tab](), Complaint.is_duplicate.is_(False))
-    order = [Complaint.sla_deadline.asc().nulls_last()] if tab not in ("resolved", "rejected", "duplicates") \
-        else [Complaint.updated_at.desc()]
+    # escalated complaints first (until the department acts), then the closest fix-by time
+    order = [Complaint.escalated_at.is_(None), Complaint.sla_deadline.asc().nulls_last()] \
+        if tab not in ("resolved", "rejected", "duplicates") else [Complaint.updated_at.desc()]
     rows = db.scalars(q.order_by(*order).limit(limit)).all()
     workers = _names(db, [c.assigned_to for c in rows])
     return [list_item(c, workers) for c in rows]
@@ -542,6 +597,7 @@ def kpis(db: Session, u: StaffUser) -> dict:
         "overdue": count(_overdue_clause()),
         "in_progress": count(Complaint.status.in_(("ASSIGNED", "IN_PROGRESS"))),
         "resolved_today": count(Complaint.resolved_at >= start_today),
+        "escalated": count(Complaint.escalated_at.is_not(None)),
     }
 
 
@@ -573,6 +629,8 @@ def staff_detail(db: Session, u: StaffUser, c: Complaint) -> dict:
                            .order_by(TransferRequest.created_at.desc())).all()
     linked = db.scalars(select(Complaint).where(Complaint.master_complaint_id == c.complaint_id,
                                                 Complaint.is_duplicate.is_(True))).all()
+    escalations = db.scalars(select(Escalation).where(Escalation.complaint_pk == c.id)
+                             .order_by(Escalation.created_at.desc())).all()
     return {
         **list_item(c, workers),
         "metadata": m,
@@ -587,6 +645,11 @@ def staff_detail(db: Session, u: StaffUser, c: Complaint) -> dict:
         "linked_reports": [{"complaint_id": d.complaint_id, "created_at": _iso(d.created_at),
                             "description": d.description[:200]} for d in linked],
         "nearby_open": nearby_open(db, c) if not c.is_duplicate else [],
+        "escalations": [{"reason": e.reason, "raised_by": e.raised_by, "created_at": _iso(e.created_at),
+                         "department": e.department, "status_at_raise": e.status_at_raise,
+                         "cleared_at": _iso(e.cleared_at), "cleared_by": e.cleared_by, "cleared_how": e.cleared_how}
+                        for e in escalations],
+        "stage": stage_info(c, _pending_transfer(db, c) is not None),
         "allowed_actions": allowed_actions(db, u, c),
         "workers": [{"username": w.username, "display_name": w.display_name}
                     for w in db.scalars(select(StaffUser).where(StaffUser.role == "FIELD_WORKER",
@@ -691,6 +754,68 @@ def central_summary(db: Session) -> dict:
                       "top_category_label": CATEGORIES.get(r.top_category, (None, r.top_category))[1]}
                      for r in cells],
         "pending_transfers": [transfer_view(t, pend_c.get(t.complaint_pk)) for t in pending],
+    }
+
+
+# ---------------------------------------------------------------- central tracker: where is it stuck?
+TRACK_STAGES = ("NEW", "UNDER_REVIEW", "ASSIGNED", "IN_PROGRESS")  # REGISTERED and REOPENED are both "NEW"
+
+
+def stage_info(c: Complaint, pending_transfer: bool = False) -> dict:
+    """Which stage an open complaint is in, how long it has been there, who must move it, and is it stuck."""
+    if c.status not in OPEN_STATUSES:
+        return {"stage": c.status, "open": False, "stuck": False, "reasons": [], "waiting_on": None,
+                "in_stage_hours": None, "limit_hours": None}
+    since = c.stage_since or c.routed_at or c.created_at
+    hours = max(0.0, (now() - since).total_seconds() / 3600) if since else 0.0
+    limit = STAGE_LIMIT_HOURS.get(c.status)
+    reasons = []
+    if c.sla_deadline and c.sla_deadline < now():
+        reasons.append("past its fix-by time")
+    if limit and hours > limit:
+        reasons.append(f"{int(hours)} h in this stage (limit {limit} h)")
+    if pending_transfer:
+        waiting = TRANSFER_WAITING_ON
+    elif c.department == TRIAGE:
+        waiting = TRIAGE_WAITING_ON
+    else:
+        waiting = STAGE_WAITING_ON.get(c.status)
+    return {"stage": "NEW" if c.status in ("REGISTERED", "REOPENED") else c.status, "open": True,
+            "stuck": bool(reasons), "reasons": reasons, "waiting_on": waiting,
+            "in_stage_hours": round(hours, 1), "limit_hours": limit}
+
+
+def tracker(db: Session, scope: str = "open", limit: int = 3000) -> dict:
+    """Every complaint for central officials, with its stage and whether it is stuck, plus a department x stage
+    table (counts and stuck counts). Linked duplicate reports are left out (they follow their original)."""
+    if scope not in ("open", "all"):
+        raise HTTPException(400, "Unknown scope.")
+    q = select(Complaint).where(Complaint.is_duplicate.is_(False))
+    if scope == "open":
+        q = q.where(Complaint.status.in_(OPEN_STATUSES))
+    rows = db.scalars(q.order_by(Complaint.escalated_at.is_(None), Complaint.stage_since.asc().nulls_last(),
+                                 Complaint.created_at.desc()).limit(limit)).all()
+    workers = _names(db, [c.assigned_to for c in rows])
+    pending = set(db.scalars(select(TransferRequest.complaint_pk).where(TransferRequest.status == "PENDING")))
+    items, matrix = [], {d: {st: {"count": 0, "stuck": 0} for st in TRACK_STAGES} for d in DEPARTMENTS}
+    for c in rows:
+        st = stage_info(c, c.id in pending)
+        items.append({**list_item(c, workers), **st, "department_name": DEPARTMENTS.get(c.department, c.department),
+                      "pending_transfer": c.id in pending})
+        if st["open"] and c.department in matrix and st["stage"] in TRACK_STAGES:
+            cell = matrix[c.department][st["stage"]]
+            cell["count"] += 1
+            cell["stuck"] += st["stuck"]
+    open_items = [i for i in items if i["open"]]
+    return {
+        "stages": list(TRACK_STAGES), "limits": STAGE_LIMIT_HOURS,
+        "totals": {"open": len(open_items), "stuck": sum(i["stuck"] for i in open_items),
+                   "escalated": sum(i["escalated"] for i in open_items),
+                   "overdue": sum(i["overdue"] for i in open_items)},
+        "matrix": [{"department": d, "name": DEPARTMENTS[d], "cells": matrix[d],
+                    "open": sum(v["count"] for v in matrix[d].values()),
+                    "stuck": sum(v["stuck"] for v in matrix[d].values())} for d in DEPARTMENTS],
+        "items": items,
     }
 
 

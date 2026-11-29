@@ -17,6 +17,7 @@ The work is split into 3 phases:
 | 2 | Complaint (3 fields) → AI analysis → metadata JSON → duplicate check → route to one department inbox | DONE |
 | 3 | Department admin reviews (genuine or not), assigns, resolves with "after" photo, updates status; triage desk; transfers; citizen timeline + reopen | DONE |
 | + | Central monitoring dashboard for senior officials (`/central`) | DONE |
+| + | Super admin (= CENTRAL_ADMIN): "where is it stuck" tracker, map of every complaint, escalations to departments | DONE |
 
 ## 2. Tech stack
 
@@ -93,7 +94,7 @@ nagarseva/
     ├── verify.html, report.html, track.html         # citizen (verify was index.html, now at /verify)
     ├── landing/                                     # build output of web/ (git-ignored)
     ├── staff-login.html, admin.html, central.html   # staff
-    └── assets/{style.css, app.js (citizen), staff.js, admin.js, leaflet/}
+    └── assets/{style.css, app.js (citizen), i18n.js (citizen texts en/hi/te), staff.js, admin.js, leaflet/}
 ```
 
 ## 4. How to run (Docker only)
@@ -111,7 +112,7 @@ docker compose -f docker-compose.test.yml run --rm tests      # mounts ./backend
 docker compose -f docker-compose.test.yml down -v
 ```
 
-All backend tests pass (43). Mobile: `cd mobile && ./flutter.sh test` (9). **Keep them passing and add tests for every new feature.** Frontend files are copied into the
+All backend tests pass (47). Mobile: `cd mobile && ./flutter.sh test` (9). **Keep them passing and add tests for every new feature.** Frontend files are copied into the
 `api` image, so run `docker compose up -d --build api` after changing them.
 
 Make a test Aadhaar number:
@@ -132,6 +133,7 @@ Make a test Aadhaar number:
 | `staff_users` | username, password_hash (argon2), display_name, role, department (null for CENTRAL, TRIAGE for triage), active, failed_logins, locked_until |
 | `staff_sessions` | token_hash (sha256 of cookie) → staff_id, expires_at |
 | `transfer_requests` | complaint_pk, from/to_department, reason, status PENDING/APPROVED/DENIED (max one PENDING per complaint, partial unique index), requested_by, decided_by |
+| `escalations` | complaint_pk, department, status_at_raise, reason, raised_by, created_at, cleared_at/by/how (central "taking too long" alerts) |
 
 Phase 3 columns: `complaints.version` (optimistic lock), `assigned_to` (staff FK), `routed_at`, `sla_deadline`,
 `resolved_at`, `reopen_count`; `complaint_images.kind` (`citizen` | `after`), `uploaded_by`;
@@ -167,7 +169,16 @@ Actions live only in `app/casework.py` and each one: locks the row, checks the c
 checks visibility (404) and permission (403), checks the transition, writes `status_history` (actor = username),
 refreshes + validates metadata, bumps `version`, and copies status/department/outcome to linked duplicates.
 Roles: DEPT_ADMIN (own department), FIELD_WORKER (only complaints assigned to them), TRIAGE_OFFICER (department TRIAGE +
-complaints with a pending transfer), CENTRAL_ADMIN (read all; only acts on transfers).
+complaints with a pending transfer), CENTRAL_ADMIN = the "super admin" (read all; acts only on transfers and escalations).
+
+**Tracker and escalations (migration `0006_escalations`).** `complaints.stage_since` = when the current stage started (status change,
+or new desk via `_restart_sla`). An open complaint is *stuck* when past its SLA or longer in its stage than
+`workflow.STAGE_LIMIT_HOURS` (new/reopened/under review/assigned 24 h, in progress 48 h); `STAGE_WAITING_ON` says who must act.
+`casework.escalate()` (CENTRAL_ADMIN, open originals only, reason required, not again within 1 h): `escalations` row,
+`complaints.escalated_at`/`escalation_count`, internal history note, ONE `escalated` notification to the owner department, push
+`ESCALATED` to the assigned worker. Not a status change, no version bump, the citizen is not told. Escalated complaints sort first
+and have an `escalated` tab. `_clear_escalation()` runs when the department acts (any `_set_status`, transfer request,
+link duplicate) and records who cleared it.
 
 ## 6. Business rules: do not break these
 
@@ -181,7 +192,8 @@ complaints with a pending transfer), CENTRAL_ADMIN (read all; only acts on trans
 5. **One owner department per complaint, always.** Only the owner's inbox is notified. A department can only read its own complaints (enforced server-side, never only in the UI).
 6. **Photos are private.** Never mount `images/` as public static files. Serve only via authenticated endpoints that check ownership.
 7. **Metadata JSON is validated against the schema on every write.**
-8. Department routing comes only from `departments.py`. Don't hard-code department names elsewhere (the frontend has a label map in `assets/app.js`; keep it in sync).
+8. Department routing comes only from `departments.py`. Don't hard-code department names elsewhere (the frontend has label maps in
+   `assets/i18n.js` and `web/src/lib/i18n.tsx`, in English, Hindi and Telugu; keep them in sync).
 
 ## 7. Existing API
 
@@ -207,6 +219,8 @@ Staff (cookie from `POST /api/staff/login {username,password}`; writes need `X-R
   · `/triage-assign {version, category, note?}` · `/link-duplicate {version, master_complaint_id}`
 - `GET /api/staff/transfers?status=PENDING`, `POST /api/staff/transfers/{id}/approve|deny {note?}` (triage, central)
 - `GET /api/staff/notifications` (DEPT_ADMIN, TRIAGE_OFFICER), `GET /api/staff/central/summary` (CENTRAL_ADMIN)
+- `GET /api/staff/central/tracker?scope=open|all` (CENTRAL_ADMIN): every complaint with stage, time in stage, waiting_on, stuck +
+  reasons, escalated; plus a department x stage matrix. `POST /api/staff/complaints/{id}/escalate {reason}` (CENTRAL_ADMIN)
 
 Integrations (header `X-Department-Key`, keys from `DEPARTMENT_API_KEYS`): unchanged, `GET /api/departments`,
 `/api/departments/{CODE}/notifications`, `/complaints`, `/complaints/{id}/images/{image_id}`.
@@ -244,6 +258,12 @@ camera|gallery, and a device position only if the citizen used "Use my location"
 Headings: `.eyebrow` above `h1`, `<em>` inside `h1` for the serif accent word, `.sec-title` for card headings.
 Severity and status always show their text, never colour alone. Charts (central dashboard) keep the colour-blind-checked
 pair: on time `#2E6DB4`, overdue `#B2472A`. Simple plain-English copy for citizens.
+
+**Languages:** citizen pages and the home page have an English / हिन्दी / తెలుగు switch (choice kept in localStorage
+`ns_lang`, shared by both). Texts: `frontend/assets/i18n.js` (data-i18n attributes + `NS.t()`, pages redraw on the
+`ns:lang` event) and `web/src/lib/i18n.tsx` (typed, so a missing Hindi/Telugu text fails the type check). Wording
+follows the mobile app (`mobile/lib/l10n/app_*.arb`). Any new citizen-facing text needs all three languages.
+Staff pages stay English. Server messages (errors, staff notes) are not translated.
 
 ## 10. Status and next steps
 

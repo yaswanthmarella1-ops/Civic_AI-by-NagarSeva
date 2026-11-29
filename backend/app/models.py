@@ -75,6 +75,11 @@ class Complaint(Base):
     sla_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     reopen_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Central tracker: when the complaint reached its current stage (status change or new department), and
+    # whether a central official has escalated it ("taking too long"). Cleared when the department acts.
+    stage_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=now, nullable=True)
+    escalated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    escalation_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
 
@@ -181,6 +186,21 @@ class TransferRequest(Base):
     __table_args__ = (
         Index("uq_transfer_one_pending", "complaint_pk", unique=True, postgresql_where=text("status = 'PENDING'")),
     )
+
+
+class Escalation(Base):
+    """A central official tells the owner department a complaint is taking too long. Cleared when they act."""
+    __tablename__ = "escalations"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    complaint_pk: Mapped[int] = mapped_column(ForeignKey("complaints.id"), index=True)
+    department: Mapped[str] = mapped_column(String(20))  # the owner when it was raised
+    status_at_raise: Mapped[str] = mapped_column(String(20))
+    reason: Mapped[str] = mapped_column(Text)
+    raised_by: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    cleared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cleared_by: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    cleared_how: Mapped[str | None] = mapped_column(String(120), nullable=True)
 
 
 class DeviceToken(Base):

@@ -14,11 +14,12 @@ const ST = {
     return data;
   },
   esc: s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])),
-  ROLE_LABEL: { DEPT_ADMIN: "Department admin", FIELD_WORKER: "Field worker", TRIAGE_OFFICER: "Triage desk", CENTRAL_ADMIN: "Central admin" },
+  ROLE_LABEL: { DEPT_ADMIN: "Department admin", FIELD_WORKER: "Field worker", TRIAGE_OFFICER: "Triage desk", CENTRAL_ADMIN: "Super admin (central)" },
   STATUS_LABEL: { REGISTERED: "New", UNDER_REVIEW: "Under review", ASSIGNED: "Assigned", IN_PROGRESS: "In progress",
     RESOLVED: "Resolved", REJECTED: "Rejected", REOPENED: "Reopened", CLOSED: "Closed" },
   NOTIF_LABEL: { new_complaint: "New complaint", triage_assigned: "Sent by triage desk", transfer_in: "Transferred to you",
-    reopened: "Reopened by citizen", transfer_request: "Transfer request", transfer_denied: "Transfer denied" },
+    reopened: "Reopened by citizen", transfer_request: "Transfer request", transfer_denied: "Transfer denied",
+    escalated: "⚠ Escalated by central: taking too long" },
   ago(iso) {
     const m = Math.round((Date.now() - new Date(iso)) / 60000);
     if (m < 60) return `${Math.max(m, 0)} min`;

@@ -61,6 +61,10 @@ class DecideBody(BaseModel):
     note: str | None = None
 
 
+class EscalateBody(BaseModel):
+    reason: str = Field(default="")
+
+
 # ---------------------------------------------------------------- session
 @router.post("/login")
 def login(body: LoginBody, response: Response, db: Session = Depends(get_db)):
@@ -242,3 +246,18 @@ def notifications(u: StaffUser = Depends(current_staff), db: Session = Depends(g
 @router.get("/central/summary")
 def central_summary(u: StaffUser = Depends(require("CENTRAL_ADMIN")), db: Session = Depends(get_db)):
     return casework.central_summary(db)
+
+
+@router.get("/central/tracker")
+def central_tracker(scope: str = "open", u: StaffUser = Depends(require("CENTRAL_ADMIN")),
+                    db: Session = Depends(get_db)):
+    """Every complaint with its stage, time in stage, who must act next and whether it is stuck."""
+    return casework.tracker(db, scope)
+
+
+@router.post("/complaints/{complaint_id}/escalate")
+def escalate(complaint_id: str, body: EscalateBody, u: StaffUser = Depends(current_staff),
+             db: Session = Depends(get_db)):
+    """Central official: tell the owner department (and the assigned worker) this is taking too long."""
+    c = casework.get_for_staff(db, u, complaint_id, lock=True)
+    return _done(db, u, casework.escalate(db, u, c, body.reason))

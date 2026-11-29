@@ -64,7 +64,7 @@ change the address in the app (**Settings → Server address**) or rebuild with 
 |---|---|---|
 | Citizen portal | http://localhost:8000 | Public (verify → report → my complaints) |
 | Staff login | http://localhost:8000/staff | Department admins, field workers, triage desk, central admin |
-| Central dashboard | http://localhost:8000/central | Central admin |
+| Super admin dashboard | http://localhost:8000/central | Central admin (super admin) |
 | API docs | http://localhost:8000/docs | Developers |
 | MinIO console | http://127.0.0.1:9001 | Server admin only (log in with `S3_ACCESS_KEY` / `S3_SECRET_KEY`) |
 
@@ -95,7 +95,7 @@ With `SEED_DEMO_STAFF=true`, these accounts are created on start-up. They all us
 | `roads.admin`, `sanitation.admin`, `drainage.admin`, `electrical.admin`, `water.admin` | Department admin | Every complaint of that department |
 | `roads.worker1`, `roads.worker2`, … `water.worker2` | Field worker | Only jobs assigned to them |
 | `triage.officer` | Triage desk | Complaints the AI was unsure about + transfer requests |
-| `central.admin` | Central admin | Everything (read-only) + approves transfers |
+| `central.admin` | Super admin (central) | Sees every complaint, where it is stuck, map; escalates to departments; approves transfers |
 
 For real use set `SEED_DEMO_STAFF=false` and create named accounts:
 
@@ -118,7 +118,9 @@ docker compose exec api python /app/scripts/create_staff.py --deactivate ravi.k
 4. **Field worker** (`roads.worker1`, works on a phone): **Start work on site** → **Mark resolved** with an after photo and a note.
 5. **Citizen:** *My complaints* shows the timeline, the after photo and a **Reopen** box for 7 days.
 6. **Triage desk** (`triage.officer`): complaints the AI was unsure about. Pick the right problem type → it goes to one department.
-7. **Central admin** (`central.admin`): city overview, hotspots, transfers.
+7. **Super admin** (`central.admin`): city overview; *Where complaints are stuck* (department × stage, red = stuck);
+   *Every complaint* with who must act next and time in stage; a map of every complaint; **Escalate** a slow complaint:
+   the department (and the assigned field worker) is alerted and it stays at the top of their list until they act.
 
 ## 4. How it works
 
@@ -270,11 +272,11 @@ docker compose -f docker-compose.test.yml down -v
 ```
 
 The test stack has its own empty database and MinIO; your real data is never touched.
-The 43 tests cover Phase 1 and 2 (Google sign-in + Aadhaar once, one Aadhaar per Google account, forged tokens, no full email stored, phone sign-in gone, photo storage, AI fallback, auto-assign, 100 m duplicates (also at the exact same spot, by the same citizen, at the 100 m edge, and after the original is rejected),
+The 47 tests cover Phase 1 and 2 (Google sign-in + Aadhaar once, one Aadhaar per Google account, forged tokens, no full email stored, phone sign-in gone, photo storage, AI fallback, auto-assign, 100 m duplicates (also at the exact same spot, by the same citizen, at the 100 m edge, and after the original is rejected),
 reused photos, department keys) and Phase 3: staff login and lockout, department and field-worker isolation,
 every allowed and blocked status change, optimistic lock, triage reassignment (exactly one alert), transfer
 request → deny → approve, after photo required and checked, reopen window, duplicates following their original,
-auto-close, SLA overdue, central summary, that the migrations match the models, and the mobile-app endpoints
+auto-close, SLA overdue, central summary, the stuck tracker and escalations (alert once, worker told, cleared when the department acts, citizen not told), that the migrations match the models, and the mobile-app endpoints
 (worker token login, device registration, app photo stamps, push sent only after a successful save).
 
 ## 9. Ward boundaries (optional)

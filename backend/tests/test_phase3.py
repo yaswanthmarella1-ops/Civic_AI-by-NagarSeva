@@ -374,7 +374,7 @@ def test_sla_overdue_and_kpis(client, monkeypatch):
     assert cid in [x["complaint_id"] for x in elec.get("/api/staff/complaints?tab=overdue").json()]
     k1 = elec.get("/api/staff/kpis").json()
     assert k1["overdue"] == k0["overdue"] + 1
-    assert set(k1) == {"new", "overdue", "in_progress", "resolved_today"}
+    assert set(k1) == {"new", "overdue", "in_progress", "resolved_today", "escalated"}
 
 
 def test_central_summary(client):

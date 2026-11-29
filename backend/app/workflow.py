@@ -51,6 +51,20 @@ STATUS_TEXT = {
 }
 
 
+# Central tracker: an open complaint is "stuck" when it is past its fix-by time (SLA) or has sat in one stage
+# longer than this many hours. Who has to move it next, per stage (shown to central officials).
+STAGE_LIMIT_HOURS = {"REGISTERED": 24, "REOPENED": 24, "UNDER_REVIEW": 24, "ASSIGNED": 24, "IN_PROGRESS": 48}
+STAGE_WAITING_ON = {
+    "REGISTERED": "Department admin: check it (genuine or not)",
+    "REOPENED": "Department admin: citizen says not fixed",
+    "UNDER_REVIEW": "Department admin: assign a field worker",
+    "ASSIGNED": "Field worker: start work on site",
+    "IN_PROGRESS": "Field worker: finish and upload the after photo",
+}
+TRIAGE_WAITING_ON = "Triage desk: choose the right department"
+TRANSFER_WAITING_ON = "Triage desk / central: approve or deny the transfer"
+
+
 def can_start(action: str, status: str) -> bool:
     return status in ACTION_FROM.get(action, set())
 
