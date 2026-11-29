@@ -88,7 +88,7 @@ nagarseva/
 │   └── tests/
 │       ├── conftest.py           # env vars BEFORE app import; session fixture wipes + migrates the test DB
 │       ├── helpers.py            # Citizen, staff(), act(), resolve(), new_spot() ...
-│       ├── test_flow.py, test_ai.py, test_phase3.py
+│       ├── test_flow.py, test_ai.py, test_phase3.py, test_google.py, test_duplicates.py
 └── frontend/
     ├── verify.html, report.html, track.html         # citizen (verify was index.html, now at /verify)
     ├── landing/                                     # build output of web/ (git-ignored)
@@ -111,7 +111,7 @@ docker compose -f docker-compose.test.yml run --rm tests      # mounts ./backend
 docker compose -f docker-compose.test.yml down -v
 ```
 
-All backend tests pass (38). Mobile: `cd mobile && ./flutter.sh test` (9). **Keep them passing and add tests for every new feature.** Frontend files are copied into the
+All backend tests pass (43). Mobile: `cd mobile && ./flutter.sh test` (9). **Keep them passing and add tests for every new feature.** Frontend files are copied into the
 `api` image, so run `docker compose up -d --build api` after changing them.
 
 Make a test Aadhaar number:

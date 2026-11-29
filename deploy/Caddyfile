@@ -1,0 +1,12 @@
+# HTTPS for NagarSeva. Caddy gets and renews the certificate by itself.
+{$DOMAIN} {
+	encode gzip
+	request_body {
+		max_size 40MB
+	}
+	reverse_proxy api:8000
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}

@@ -1,0 +1,33 @@
+# Server (production) additions on top of ../docker-compose.yml. Used by deploy/deploy.sh as:
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build
+# - Caddy in front: free HTTPS certificate (Let's Encrypt) for $DOMAIN, the only thing open to the internet.
+# - The app's port 8000 is no longer published; only Caddy reaches it.
+# - Multi-arch PostGIS build, because postgis/postgis has no ARM image (Oracle Cloud free servers are ARM).
+services:
+  db:
+    image: imresamu/postgis:16-3.4
+
+  api:
+    ports: !reset []
+    environment:
+      FORWARDED_ALLOW_IPS: "*"      # trust Caddy's X-Forwarded-* headers (the app is not reachable directly)
+      STAFF_COOKIE_SECURE: "true"   # staff cookie only over HTTPS
+
+  caddy:
+    image: caddy:2
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env, e.g. nagarseva.duckdns.org}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

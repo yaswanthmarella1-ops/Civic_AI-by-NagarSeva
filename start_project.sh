@@ -3,6 +3,7 @@
 #
 #   ./start_project.sh            start everything (database, photo storage, app) and print the links
 #   ./start_project.sh --apk      also build the Android app (APK) for phones on this Wi-Fi
+#   ./start_project.sh --apk-for https://nagarseva.duckdns.org   build only the APK, for a deployed server
 #   ./start_project.sh --test     run the backend tests (separate throwaway database)
 #   ./start_project.sh --logs     follow the app logs
 #   ./start_project.sh --stop     stop everything (data is kept)
@@ -108,19 +109,20 @@ ${BOLD}NagarSeva is running${RESET}
 EOF
 }
 
-build_apk() {
+build_apk() {  # build_apk [server address]  (default: this computer on the Wi-Fi)
   need_docker
   local ip; ip=$(lan_ip)
-  say "Building the Android app for server http://${ip}:8000 (first build can take 30-50 minutes; later ones are faster)"
+  local base="${1:-http://${ip}:8000}"
+  say "Building the Android app for server ${base} (first build can take 30-50 minutes; later ones are faster)"
   if [[ -f mobile/push.json ]]; then
-    # Firebase settings for push notifications (see mobile/README.md), with this computer's address.
-    sed -E "s#\"API_BASE\": *\"[^\"]*\"#\"API_BASE\": \"http://${ip}:8000\"#" mobile/push.json > mobile/build-defines.json
+    # Firebase settings for push notifications (see mobile/README.md), with the server address.
+    sed -E "s#\"API_BASE\": *\"[^\"]*\"#\"API_BASE\": \"${base}\"#" mobile/push.json > mobile/build-defines.json
     say "Push notifications: on (mobile/push.json found)"
     ./mobile/flutter.sh build apk --release --dart-define-from-file=build-defines.json
     rm -f mobile/build-defines.json
   else
     warn "Push notifications: off (no mobile/push.json; see mobile/README.md)"
-    ./mobile/flutter.sh build apk --release --dart-define=API_BASE="http://${ip}:8000"
+    ./mobile/flutter.sh build apk --release --dart-define=API_BASE="${base}"
   fi
   mkdir -p releases
   cp mobile/build/app/outputs/flutter-apk/app-release.apk releases/NagarSeva.apk
@@ -141,6 +143,8 @@ run_tests() {
 case "${1:-}" in
   ""|--start) start ;;
   --apk)      start; build_apk ;;
+  --apk-for)  [[ "${2:-}" == http* ]] || die "Give the server address, e.g. --apk-for https://nagarseva.duckdns.org"
+              build_apk "${2%/}" ;;
   --test)     run_tests ;;
   --logs)     docker compose logs -f api ;;
   --stop)     docker compose down; say "Stopped. Data is kept (database volume and ./images)." ;;

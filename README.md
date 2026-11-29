@@ -80,6 +80,11 @@ docker compose down -v            # stop and DELETE the database (photos in ./im
 - Phone camera and GPS need **HTTPS** on real devices. Put the app behind a reverse proxy with a certificate
   (Caddy, Nginx, Cloudflare Tunnel) and set `STAFF_COOKIE_SECURE=true`.
 
+### Put it on the internet (free)
+
+Free Oracle Cloud server + free DuckDNS name + automatic HTTPS, website and phone app included:
+see [deploy/README.md](deploy/README.md) (`./deploy/deploy.sh --setup ...`).
+
 ## 2. Demo accounts
 
 With `SEED_DEMO_STAFF=true`, these accounts are created on start-up. They all use the password in
@@ -265,7 +270,7 @@ docker compose -f docker-compose.test.yml down -v
 ```
 
 The test stack has its own empty database and MinIO; your real data is never touched.
-The 38 tests cover Phase 1 and 2 (Google sign-in + Aadhaar once, one Aadhaar per Google account, forged tokens, no full email stored, phone sign-in gone, photo storage, AI fallback, auto-assign, 100 m duplicates,
+The 43 tests cover Phase 1 and 2 (Google sign-in + Aadhaar once, one Aadhaar per Google account, forged tokens, no full email stored, phone sign-in gone, photo storage, AI fallback, auto-assign, 100 m duplicates (also at the exact same spot, by the same citizen, at the 100 m edge, and after the original is rejected),
 reused photos, department keys) and Phase 3: staff login and lockout, department and field-worker isolation,
 every allowed and blocked status change, optimistic lock, triage reassignment (exactly one alert), transfer
 request → deny → approve, after photo required and checked, reopen window, duplicates following their original,

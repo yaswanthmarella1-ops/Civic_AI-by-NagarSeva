@@ -17,3 +17,6 @@ mobile/.dart_tool/
 mobile/push.json
 mobile/build-defines.json
 mobile/android/build/
+# --- deployment (secrets) ---
+deploy/server.conf
+backups/
