@@ -5,8 +5,10 @@ import Hero from "./sections/Hero";
 import HowItWorks from "./sections/HowItWorks";
 import Routing from "./sections/Routing";
 import { Departments, FinalCta, Footer, Marquee, MobileApp, Trust } from "./sections/More";
+import { useLang } from "./lib/i18n";
 
 export default function App() {
+  const { t } = useLang();
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const lenis = new Lenis({ lerp: 0.1, anchors: { offset: -80 } });
@@ -25,7 +27,7 @@ export default function App() {
   return (
     <>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-white">
-        Skip to content
+        {t.meta.skip}
       </a>
       <Nav />
       <main id="main">

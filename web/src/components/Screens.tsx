@@ -1,9 +1,11 @@
 import { Check, ChevronLeft, MapPin, Mic, RotateCcw, Sparkles } from "lucide-react";
+import { useLang } from "../lib/i18n";
 
 /** Little illustrated "photos" so the mockups never depend on stock images. */
 export function StreetPhoto({ clean = false, className = "" }: { clean?: boolean; className?: string }) {
+  const { t } = useLang();
   return (
-    <svg viewBox="0 0 200 140" className={className} role="img" aria-label={clean ? "Street after cleaning" : "Garbage pile at a bus stop"}>
+    <svg viewBox="0 0 200 140" className={className} role="img" aria-label={clean ? t.screens.photoClean : t.screens.photoDirty}>
       <defs>
         <linearGradient id={`sky${clean}`} x1="0" x2="0" y1="0" y2="1">
           <stop offset="0" stopColor={clean ? "#BFE0FA" : "#D9DFE6"} />
@@ -55,25 +57,26 @@ function AppBar({ title }: { title: string }) {
 }
 
 export function ReportScreen() {
+  const r = useLang().t.screens.report;
   return (
     <div className="flex h-full flex-col text-[11px]">
-      <AppBar title="Report a problem" />
+      <AppBar title={r.title} />
       <div className="flex-1 space-y-2.5 px-4">
         <div className="rounded-2xl border border-mist bg-white p-3">
           <div className="mb-1.5 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-fog">
-            1 · What's wrong <Mic className="size-3.5 text-cobalt" />
+            {r.s1} <Mic className="size-3.5 text-cobalt" />
           </div>
-          <p className="leading-snug text-ink">Garbage has been piling up near the bus stop for 4 days. Very bad smell.</p>
+          <p className="leading-snug text-ink">{r.text}</p>
         </div>
         <div className="rounded-2xl border border-mist bg-white p-3">
-          <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-fog">2 · Photo</div>
+          <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-fog">{r.s2}</div>
           <div className="flex gap-2">
             <StreetPhoto className="h-16 w-20 rounded-lg" />
             <div className="grid h-16 w-16 place-items-center rounded-lg border border-dashed border-haze text-lg text-fog">+</div>
           </div>
         </div>
         <div className="overflow-hidden rounded-2xl border border-mist bg-white">
-          <div className="px-3 pt-3 text-[10px] font-semibold uppercase tracking-wider text-fog">3 · Where</div>
+          <div className="px-3 pt-3 text-[10px] font-semibold uppercase tracking-wider text-fog">{r.s3}</div>
           <div className="hairline-grid relative mt-2 h-24 bg-cobalt-soft/60">
             <div className="absolute inset-x-0 top-1/2 h-3 -translate-y-1/2 bg-white/80" />
             <div className="absolute inset-y-0 left-[38%] w-3 bg-white/80" />
@@ -82,39 +85,35 @@ export function ReportScreen() {
         </div>
       </div>
       <div className="p-4">
-        <div className="rounded-full bg-ink py-3 text-center text-[12px] font-semibold text-white">Submit complaint</div>
+        <div className="rounded-full bg-ink py-3 text-center text-[12px] font-semibold text-white">{r.submit}</div>
       </div>
     </div>
   );
 }
 
 export function TrackScreen() {
-  const steps = [
-    { t: "Registered", s: "Sent to Sanitation", done: true },
-    { t: "Being checked", s: "Department confirmed it", done: true },
-    { t: "Worker assigned", s: "Field team on the way", done: true, now: true },
-    { t: "Fixed", s: "You'll see an after photo", done: false },
-  ];
+  const tr = useLang().t.screens.track;
+  const steps = tr.steps.map((s, n) => ({ ...s, done: n < 3, now: n === 2 }));
   return (
     <div className="flex h-full flex-col text-[11px]">
-      <AppBar title="My complaint" />
+      <AppBar title={tr.title} />
       <div className="space-y-2.5 px-4">
         <div className="rounded-2xl bg-ink p-3.5 text-white">
           <div className="flex items-center justify-between">
             <span className="font-mono text-[10px] text-white/60">GRV-2026-11-000128</span>
             <span className="inline-flex items-center gap-1 rounded-full bg-teal/25 px-2 py-0.5 text-[9px] font-semibold text-[#7FE3CF]">
-              <Sparkles className="size-2.5" /> AI routed
+              <Sparkles className="size-2.5" /> {tr.routed}
             </span>
           </div>
-          <div className="mt-2 text-[15px] font-semibold">Garbage pile</div>
+          <div className="mt-2 text-[15px] font-semibold">{tr.cat}</div>
           <div className="mt-3 grid grid-cols-2 gap-2 text-[10px]">
             <div className="rounded-lg bg-white/10 p-2">
-              <div className="text-white/55">Department</div>
-              <div className="font-semibold">Sanitation</div>
+              <div className="text-white/55">{tr.dept}</div>
+              <div className="font-semibold">{tr.deptV}</div>
             </div>
             <div className="rounded-lg bg-white/10 p-2">
-              <div className="text-white/55">Severity</div>
-              <div className="font-semibold text-[#FFB89A]">Medium</div>
+              <div className="text-white/55">{tr.sev}</div>
+              <div className="font-semibold text-[#FFB89A]">{tr.sevV}</div>
             </div>
           </div>
         </div>
@@ -133,38 +132,39 @@ export function TrackScreen() {
             ))}
           </ol>
         </div>
-        <div className="rounded-xl bg-cobalt-soft px-3 py-2 text-[10px] text-cobalt-deep">2 people nearby reported the same problem. Linked to this one.</div>
+        <div className="rounded-xl bg-cobalt-soft px-3 py-2 text-[10px] text-cobalt-deep">{tr.linked}</div>
       </div>
     </div>
   );
 }
 
 export function ResolveScreen() {
+  const r = useLang().t.screens.resolve;
   return (
     <div className="flex h-full flex-col text-[11px]">
-      <AppBar title="Fixed" />
+      <AppBar title={r.title} />
       <div className="space-y-2.5 px-4">
         <div className="grid grid-cols-2 gap-2">
           <figure>
             <StreetPhoto className="aspect-[4/3] w-full rounded-xl" />
-            <figcaption className="mt-1 text-[9px] font-semibold uppercase tracking-wider text-fog">Before</figcaption>
+            <figcaption className="mt-1 text-[9px] font-semibold uppercase tracking-wider text-fog">{r.before}</figcaption>
           </figure>
           <figure>
             <StreetPhoto clean className="aspect-[4/3] w-full rounded-xl ring-2 ring-leaf" />
-            <figcaption className="mt-1 text-[9px] font-semibold uppercase tracking-wider text-leaf">After</figcaption>
+            <figcaption className="mt-1 text-[9px] font-semibold uppercase tracking-wider text-leaf">{r.after}</figcaption>
           </figure>
         </div>
         <div className="rounded-2xl border border-mist bg-white p-3.5">
           <span className="inline-flex items-center gap-1 rounded-full bg-leaf-soft px-2 py-0.5 text-[10px] font-semibold text-[#3D7F22]">
-            <Check className="size-3" /> Fixed
+            <Check className="size-3" /> {r.fixed}
           </span>
-          <p className="mt-2 leading-snug text-ink">"Area cleared and a new bin placed at the stop."</p>
-          <p className="mt-1 text-[10px] text-fog">Sanitation & Solid Waste</p>
+          <p className="mt-2 leading-snug text-ink">{r.note}</p>
+          <p className="mt-1 text-[10px] text-fog">{r.dept}</p>
         </div>
         <div className="rounded-2xl border border-mist bg-white p-3.5">
-          <p className="text-ink">Not fixed properly?</p>
+          <p className="text-ink">{r.notFixed}</p>
           <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-haze px-3 py-1.5 text-[10px] font-semibold text-ink">
-            <RotateCcw className="size-3" /> Reopen within 7 days
+            <RotateCcw className="size-3" /> {r.reopen}
           </div>
         </div>
       </div>

@@ -3,25 +3,19 @@ import { AnimatePresence, motion, useInView } from "motion/react";
 import { useRef } from "react";
 import { Brain, Check, CircleHelp, Copy, Gauge, ImageIcon, UserCheck } from "lucide-react";
 import { Reveal, Serif, ease } from "../components/ui";
-import { DEPARTMENTS } from "../lib/content";
-
-type Example = {
-  text: string;
-  category: string;
-  severity: string;
-  confidence: number;
-  dept: string; // department code, or TRIAGE
-  note: string;
-};
+import { DEPARTMENT_CODES } from "../lib/content";
+import { useLang } from "../lib/i18n";
 
 // Illustrative examples of the routing rule. Confidence below 0.70 always goes to a person.
-const EXAMPLES: Example[] = [
-  { text: "Garbage piling up near the bus stop for 4 days. Very bad smell.", category: "Garbage pile", severity: "Medium", confidence: 0.93, dept: "SANITATION", note: "Sent straight to the department" },
-  { text: "Streetlight outside school gate not working since last week.", category: "Streetlight fault", severity: "High", confidence: 0.88, dept: "ELECTRICAL", note: "Sent straight to the department" },
-  { text: "Something is wrong on the road near the temple, please check.", category: "Unclear", severity: "Medium", confidence: 0.41, dept: "TRIAGE", note: "Not sure, so an officer decides" },
-];
+// Their text is in i18n.tsx (routing.items), in the same order.
+const EXAMPLES = [
+  { confidence: 0.93, dept: "SANITATION" },
+  { confidence: 0.88, dept: "ELECTRICAL" },
+  { confidence: 0.41, dept: "TRIAGE" },
+] as const;
 
 export default function Routing() {
+  const { t } = useLang();
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { margin: "-20% 0px" });
   const [i, setI] = useState(0);
@@ -30,8 +24,8 @@ export default function Routing() {
     const id = setInterval(() => setI((v) => (v + 1) % EXAMPLES.length), 4200);
     return () => clearInterval(id);
   }, [inView]);
-  const ex = EXAMPLES[i];
-  const all = [...DEPARTMENTS, { code: "TRIAGE", name: "Triage Desk (a person reviews)" }];
+  const ex = { ...EXAMPLES[i], ...t.routing.items[i] };
+  const all = [...DEPARTMENT_CODES, "TRIAGE" as const].map((code) => ({ code, name: t.depts[code] }));
 
   return (
     <section id="routing" className="relative overflow-hidden bg-ink py-28 text-white md:py-40">
@@ -40,25 +34,24 @@ export default function Routing() {
 
       <div className="relative mx-auto max-w-[1400px] px-5 md:px-10">
         <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.18em] text-white/50">
-          <span className="size-1.5 rounded-full bg-teal" /> CivicAI <span className="text-white/25">/</span> AI routing
+          <span className="size-1.5 rounded-full bg-teal" /> CivicAI <span className="text-white/25">/</span> {t.routing.crumb}
         </div>
         <div className="mt-6 grid gap-8 md:grid-cols-[1.3fr_1fr] md:items-end">
           <Reveal>
             <h2 className="text-balance text-4xl font-semibold leading-[1.05] tracking-[-0.03em] md:text-6xl">
-              AI suggests. Rules decide. <Serif className="text-[#7FE3CF]">People confirm.</Serif>
+              {t.routing.title[0]}<Serif className="text-[#7FE3CF]">{t.routing.title[1]}</Serif>{t.routing.title[2]}
             </h2>
           </Reveal>
           <Reveal delay={0.1}>
             <p className="text-lg leading-relaxed text-white/65">
-              The AI never rejects a complaint. When it isn't sure, or the photo doesn't match the words, the complaint goes to
-              a trained officer instead of a guess.
+              {t.routing.lead}
             </p>
           </Reveal>
         </div>
 
         <div ref={ref} className="mt-16 grid items-stretch gap-4 lg:grid-cols-[1fr_auto_1fr_auto_1fr]">
           {/* input */}
-          <Panel label="Complaint" icon={<ImageIcon className="size-4" />}>
+          <Panel label={t.routing.complaint} icon={<ImageIcon className="size-4" />}>
             <AnimatePresence mode="wait">
               <motion.p
                 key={i}
@@ -68,26 +61,26 @@ export default function Routing() {
                 transition={{ duration: 0.45, ease }}
                 className="text-xl font-medium leading-snug text-white"
               >
-                "{ex.text}"
+                &ldquo;{ex.text}&rdquo;
               </motion.p>
             </AnimatePresence>
             <div className="mt-6 flex gap-2 text-[12px] text-white/55">
-              <span className="rounded-full border border-white/15 px-3 py-1">1 photo</span>
-              <span className="rounded-full border border-white/15 px-3 py-1">GPS pin</span>
+              <span className="rounded-full border border-white/15 px-3 py-1">{t.routing.photo}</span>
+              <span className="rounded-full border border-white/15 px-3 py-1">{t.routing.gps}</span>
             </div>
           </Panel>
 
           <Connector />
 
           {/* analysis */}
-          <Panel label="AI analysis" icon={<Brain className="size-4" />} accent>
+          <Panel label={t.routing.analysis} icon={<Brain className="size-4" />} accent>
             <AnimatePresence mode="wait">
               <motion.ul key={i} className="space-y-2.5 text-[14px]">
                 {[
-                  { k: "Problem", v: ex.category, icon: <Check className="size-3.5" /> },
-                  { k: "Severity", v: ex.severity, icon: <Gauge className="size-3.5" /> },
-                  { k: "Confidence", v: ex.confidence.toFixed(2), icon: <Brain className="size-3.5" />, bar: ex.confidence },
-                  { k: "Same problem within 100 m?", v: "Checked", icon: <Copy className="size-3.5" /> },
+                  { k: t.routing.problem, v: ex.category, icon: <Check className="size-3.5" /> },
+                  { k: t.routing.severity, v: ex.severity, icon: <Gauge className="size-3.5" /> },
+                  { k: t.routing.confidence, v: ex.confidence.toFixed(2), icon: <Brain className="size-3.5" />, bar: ex.confidence as number },
+                  { k: t.routing.dup, v: t.routing.checked, icon: <Copy className="size-3.5" /> },
                 ].map((r, n) => (
                   <motion.li
                     key={r.k}
@@ -113,7 +106,7 @@ export default function Routing() {
                           animate={{ width: `${r.bar * 100}%` }}
                           transition={{ duration: 0.9, ease, delay: 0.4 }}
                         />
-                        <span className="absolute -top-1 bottom-[-4px] left-[70%] w-px bg-white/50" title="0.70 threshold" />
+                        <span className="absolute -top-1 bottom-[-4px] left-[70%] w-px bg-white/50" title={t.routing.threshold} />
                       </div>
                     )}
                   </motion.li>
@@ -125,7 +118,7 @@ export default function Routing() {
           <Connector />
 
           {/* output */}
-          <Panel label="Exactly one owner" icon={<UserCheck className="size-4" />}>
+          <Panel label={t.routing.owner} icon={<UserCheck className="size-4" />}>
             <ul className="space-y-1.5">
               {all.map((d) => {
                 const on = d.code === ex.dept;
@@ -160,13 +153,13 @@ export default function Routing() {
           </Panel>
         </div>
 
-        <div className="mt-6 flex justify-center gap-2" role="tablist" aria-label="Examples">
-          {EXAMPLES.map((e, n) => (
+        <div className="mt-6 flex justify-center gap-2" role="tablist" aria-label={t.routing.examples}>
+          {t.routing.items.map((e, n) => (
             <button
               key={n}
               role="tab"
               aria-selected={n === i}
-              aria-label={`Example ${n + 1}: ${e.category}`}
+              aria-label={`${t.routing.example} ${n + 1}: ${e.category}`}
               onClick={() => setI(n)}
               className={`h-1.5 rounded-full transition-all ${n === i ? "w-8 bg-white" : "w-3 bg-white/25"}`}
             />

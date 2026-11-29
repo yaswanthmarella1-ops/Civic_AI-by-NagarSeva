@@ -20,23 +20,7 @@ const NS = {
   show(el, msg, kind = "err") { el.className = "alert " + kind; el.textContent = msg; el.classList.remove("hidden"); },
   hide(el) { el.classList.add("hidden"); },
   esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); },
-  CATEGORY_LABELS: {
-    pothole_road_damage: "Pothole / road damage", garbage_pile: "Garbage pile", dead_animal: "Dead animal",
-    blocked_drain: "Blocked drain", sewage_overflow: "Sewage overflow", waterlogging: "Waterlogging",
-    streetlight_fault: "Streetlight fault", open_wire: "Open electric wire", no_water: "No water supply",
-    pipe_leak: "Water pipe leak", dirty_water: "Dirty water", unclear: "Needs human review",
-  },
-  STATUS_LABELS: {
-    REGISTERED: "Registered", UNDER_REVIEW: "Being checked", ASSIGNED: "Worker assigned", IN_PROGRESS: "Work started",
-    RESOLVED: "Fixed", REJECTED: "Not accepted", REOPENED: "Reopened", CLOSED: "Closed",
-  },
-  ROUTING_TEXT: {
-    AUTO_ASSIGNED: "Sent directly to the department.",
-    NEEDS_TRIAGE: "An officer will check it first and send it to the right department.",
-    LINKED_DUPLICATE: "This problem was already reported nearby. We linked your report to it.",
-    MANUALLY_ASSIGNED: "An officer checked it and sent it to the right department.",
-    TRANSFERRED: "Moved to the right department.",
-  },
+  // Labels for categories, statuses, departments and routing are in i18n.js (English, Hindi, Telugu).
   async requireLogin() {
     if (!NS.getToken()) { location.href = "/verify"; return null; }
     try { return await NS.api("/api/me"); } catch { location.href = "/verify"; return null; }

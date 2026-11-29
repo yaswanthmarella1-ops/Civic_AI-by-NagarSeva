@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-i18n-title="t_title">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,16 +11,17 @@
 <body>
 <header class="top">
   <a class="brand" href="/" aria-label="CivicAI by NagarSeva, home"><img src="/assets/brand/civicai-mark.webp" alt="" width="28" height="34"><span class="wm"><b>Civic<i>AI</i></b><small>by NagarSeva</small></span></a>
-  <nav><a href="/report" class="cta">Report a problem</a><a href="#" onclick="NS.logout()">Log out</a></nav>
+  <nav><a href="/report" class="cta" data-i18n="nav_report">Report a problem</a><a href="#" onclick="NS.logout()" data-i18n="nav_logout">Log out</a></nav>
 </header>
 <main>
-  <p class="eyebrow">Your complaints</p>
-  <h1>My <em>complaints</em></h1>
-  <p class="lead">Tap a complaint to see what is happening with it.</p>
+  <p class="eyebrow" data-i18n="t_eyebrow">Your complaints</p>
+  <h1 data-i18n-html="t_h1">My <em>complaints</em></h1>
+  <p class="lead" data-i18n="t_lead">Tap a complaint to see what is happening with it.</p>
   <div id="msg" class="alert hidden"></div>
   <div id="list"></div>
 </main>
 <script src="/assets/app.js"></script>
+<script src="/assets/i18n.js"></script>
 <script>
   const $ = id => document.getElementById(id);
   const E = NS.esc;
@@ -39,39 +40,40 @@
     return `
       <div class="list-item">
         <div>
-          <h3>${E(NS.CATEGORY_LABELS[r.routing?.category || c.category] || c.category)} <span class="sev ${E(c.severity)}">${E(c.severity)}</span></h3>
-          <div class="hint">${E(r.complaint_id)} · ${new Date(r.created_at).toLocaleString()} · ${E(r.current_department_name)}</div>
+          <h3>${E(NS.cat(r.routing?.category || c.category))} <span class="sev ${E(c.severity)}">${E(NS.sev(c.severity))}</span></h3>
+          <div class="hint">${E(r.complaint_id)} · ${NS.date(r.created_at)} · ${E(NS.dept(r.current_department, r.current_department_name))}</div>
         </div>
-        <span class="status ${E(r.status)}">${E(NS.STATUS_LABELS[r.status] || r.status)}</span>
+        <span class="status ${E(r.status)}">${E(NS.status(r.status))}</span>
       </div>
       <div class="detail hidden" style="margin-top:14px">
-        ${r.duplicate.is_duplicate ? `<div class="alert demo">Same problem reported earlier as <b>${E(r.duplicate.master_complaint_id)}</b>. You get the same updates.</div>` : ""}
-        ${r.rejection_reason ? `<div class="alert err"><b>Not accepted.</b> Reason: ${E(r.rejection_reason)}</div>` : ""}
-        ${done && r.resolution_note ? `<div class="alert ok"><b>Fixed.</b> ${E(r.resolution_note)}</div>` : ""}
+        ${r.duplicate.is_duplicate ? `<div class="alert demo">${NS.t("t_dup", { id: E(r.duplicate.master_complaint_id) })}</div>` : ""}
+        ${r.rejection_reason ? `<div class="alert err">${NS.t("t_rejected", { reason: E(r.rejection_reason) })}</div>` : ""}
+        ${done && r.resolution_note ? `<div class="alert ok">${NS.t("t_fixed", { note: E(r.resolution_note) })}</div>` : ""}
         <p style="margin:0 0 8px">${E(r.complaint.description)}</p>
         <div class="previews" data-before></div>
-        ${r.after_images.length ? `<p class="hint" style="margin-top:12px"><b>After the fix:</b></p><div class="previews" data-after></div>` : ""}
-        <p class="hint" style="margin:16px 0 8px"><b>What has happened</b></p>
-        <ul class="timeline">${r.timeline.map(t => `<li><b>${E(t.label)}</b><small>${new Date(t.at).toLocaleString()}</small>${E(t.note || "")}</li>`).join("")}</ul>
+        ${r.after_images.length ? `<p class="hint" style="margin-top:12px"><b>${NS.t("t_after")}</b></p><div class="previews" data-after></div>` : ""}
+        <p class="hint" style="margin:16px 0 8px"><b>${NS.t("t_happened")}</b></p>
+        <ul class="timeline">${r.timeline.map(t => `<li><b>${E(NS.label("timeline", t.status, t.label))}</b><small>${NS.date(t.at)}</small>${E(t.note || "")}</li>`).join("")}</ul>
         ${r.can_reopen ? `
           <div class="card" style="background:var(--paper);box-shadow:none;margin:14px 0 0;padding:14px">
-            <b>Not fixed?</b> You can reopen this until ${new Date(r.reopen_until).toLocaleDateString()}.
-            <textarea data-reason placeholder="What is still wrong?" style="min-height:70px;margin-top:8px"></textarea>
-            <button class="small" data-reopen style="margin-top:8px">Reopen complaint</button>
+            <b>${NS.t("t_reopen_title")}</b> ${E(NS.t("t_reopen_until", { date: NS.day(r.reopen_until) }))}
+            <textarea data-reason placeholder="${E(NS.t("t_reopen_ph"))}" style="min-height:70px;margin-top:8px"></textarea>
+            <button class="small" data-reopen style="margin-top:8px">${NS.t("t_reopen")}</button>
           </div>` : ""}
-        <details style="margin-top:12px"><summary class="hint" style="cursor:pointer">Metadata JSON</summary><pre class="json">${E(JSON.stringify(r, null, 2))}</pre></details>
+        <details style="margin-top:12px"><summary class="hint" style="cursor:pointer">${NS.t("t_json")}</summary><pre class="json">${E(JSON.stringify(r, null, 2))}</pre></details>
       </div>`;
   }
 
   function render(card, r) {
+    card._row = r;  // latest data, used to draw the card again when the language changes
     card.innerHTML = cardHtml(r);
     const det = card.querySelector(".detail");
     card.querySelector(".list-item").onclick = async () => {
       det.classList.toggle("hidden");
       if (det.classList.contains("hidden") || det.dataset.loaded) return;
       det.dataset.loaded = "1";
-      for (const im of r.images) { const i = await photo(r.complaint_id, im.image_id, "complaint photo"); if (i) det.querySelector("[data-before]").append(i); }
-      for (const im of r.after_images) { const i = await photo(im.complaint_id, im.image_id, "photo after the fix"); if (i) det.querySelector("[data-after]").append(i); }
+      for (const im of r.images) { const i = await photo(r.complaint_id, im.image_id, NS.t("t_photo")); if (i) det.querySelector("[data-before]").append(i); }
+      for (const im of r.after_images) { const i = await photo(im.complaint_id, im.image_id, NS.t("t_photo_after")); if (i) det.querySelector("[data-after]").append(i); }
     };
     const btn = card.querySelector("[data-reopen]");
     if (btn) btn.onclick = async () => {
@@ -81,7 +83,7 @@
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ reason: card.querySelector("[data-reason]").value }),
         });
-        NS.show($("msg"), "Reopened. The department has been told.", "ok");
+        NS.show($("msg"), NS.t("t_reopened"), "ok");
         render(card, updated);
         card.querySelector(".list-item").click();
       } catch (e) { NS.show($("msg"), e.message); btn.disabled = false; }
@@ -93,10 +95,18 @@
     try {
       const rows = await NS.api("/api/complaints");
       if (!rows.length) {
-        $("list").innerHTML = `<div class="card">No complaints yet. <a href="/report">Report a problem</a>.</div>`;
+        const empty = () => { $("list").innerHTML = `<div class="card">${NS.t("t_none")} <a href="/report">${NS.t("nav_report")}</a></div>`; };
+        empty(); document.addEventListener("ns:lang", empty);
         return;
       }
       for (const r of rows) { const card = document.createElement("div"); card.className = "card"; render(card, r); $("list").append(card); }
+      document.addEventListener("ns:lang", () => {
+        [...$("list").children].forEach((card, i) => {
+          const wasOpen = card.querySelector(".detail") && !card.querySelector(".detail").classList.contains("hidden");
+          render(card, card._row || rows[i]);
+          if (wasOpen) card.querySelector(".list-item").click();
+        });
+      });
       const open = new URLSearchParams(location.search).get("id");
       if (open) [...$("list").children].find(c => c.innerHTML.includes(open))?.querySelector(".list-item").click();
     } catch (e) { NS.show($("msg"), e.message); }

@@ -3,35 +3,17 @@ import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/
 import { Phone, SectionHeader, Serif, ease } from "../components/ui";
 import { ReportScreen, ResolveScreen, TrackScreen } from "../components/Screens";
 import { STATES } from "../lib/content";
+import { useLang } from "../lib/i18n";
 
+// Text for each step is in i18n.tsx (how.steps), in the same order.
 const STEPS = [
-  {
-    key: "reported",
-    no: "01",
-    title: "Report",
-    lead: "Three things, one minute.",
-    body: "Say what's wrong in any language, or tap the mic and speak. Add one to three photos and drop a pin. Sign in with Google, confirm your Aadhaar once, and you're done.",
-    screen: <ReportScreen />,
-  },
-  {
-    key: "tracking",
-    no: "02",
-    title: "Track",
-    lead: "One department owns it.",
-    body: "AI reads your words and photo, works out the problem and the department, and checks whether a neighbour already reported it. You get a complaint ID and a live timeline.",
-    screen: <TrackScreen />,
-  },
-  {
-    key: "resolved",
-    no: "03",
-    title: "Resolve",
-    lead: "Proof, not promises.",
-    body: "A field worker fixes it and uploads an after photo. You see before and after side by side. If it isn't really fixed, reopen it within seven days.",
-    screen: <ResolveScreen />,
-  },
+  { key: "reported", no: "01", screen: <ReportScreen /> },
+  { key: "tracking", no: "02", screen: <TrackScreen /> },
+  { key: "resolved", no: "03", screen: <ResolveScreen /> },
 ] as const;
 
 export default function HowItWorks() {
+  const { t } = useLang();
   const track = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(0);
   const { scrollYProgress } = useScroll({ target: track, offset: ["start start", "end end"] });
@@ -47,8 +29,8 @@ export default function HowItWorks() {
   return (
     <section id="how" className="relative">
       <div className="mx-auto max-w-[1400px] px-5 pt-28 md:px-10 md:pt-40">
-        <SectionHeader index="01" crumb="How it works" title={<>From your street to the <Serif className="text-cobalt">right desk</Serif>.</>}>
-          No forms to fill, no office to find. The same three steps for every problem, from a pothole to a broken water pipe.
+        <SectionHeader index="01" crumb={t.how.crumb} title={<>{t.how.title[0]}<Serif className="text-cobalt">{t.how.title[1]}</Serif>{t.how.title[2]}</>}>
+          {t.how.lead}
         </SectionHeader>
       </div>
 
@@ -59,6 +41,7 @@ export default function HowItWorks() {
               {STEPS.map((s, i) => {
                 const on = i === step;
                 const color = STATES[s.key].color;
+                const text = t.how.steps[i];
                 return (
                   <li key={s.key}>
                     <button
@@ -72,7 +55,7 @@ export default function HowItWorks() {
                         </span>
                         <div className="flex-1">
                           <div className="flex items-center gap-3">
-                            <h3 className={`text-3xl font-semibold tracking-[-0.03em] transition-colors md:text-5xl ${on ? "text-ink" : "text-haze"}`}>{s.title}</h3>
+                            <h3 className={`text-3xl font-semibold tracking-[-0.03em] transition-colors md:text-5xl ${on ? "text-ink" : "text-haze"}`}>{text.title}</h3>
                             <span
                               className="h-[3px] rounded-full transition-all duration-700"
                               style={{ width: on ? 48 : 0, background: color }}
@@ -87,8 +70,8 @@ export default function HowItWorks() {
                                 transition={{ duration: 0.5, ease }}
                                 className="overflow-hidden"
                               >
-                                <p className="pt-3 text-lg font-semibold text-ink">{s.lead}</p>
-                                <p className="mt-1.5 max-w-lg text-[15px] leading-relaxed text-slate md:text-base">{s.body}</p>
+                                <p className="pt-3 text-lg font-semibold text-ink">{text.lead}</p>
+                                <p className="mt-1.5 max-w-lg text-[15px] leading-relaxed text-slate md:text-base">{text.body}</p>
                               </motion.div>
                             )}
                           </AnimatePresence>
@@ -123,7 +106,7 @@ export default function HowItWorks() {
                 </Phone>
               </div>
               <div className="absolute -right-2 bottom-[18%] hidden rounded-2xl border border-mist bg-chalk/90 px-4 py-3 shadow-lg backdrop-blur md:block">
-                <div className="text-[11px] uppercase tracking-wider text-fog">Step</div>
+                <div className="text-[11px] uppercase tracking-wider text-fog">{t.how.step}</div>
                 <div className="text-2xl font-semibold tabular-nums text-ink">
                   {STEPS[step].no}
                   <span className="text-haze"> / 03</span>

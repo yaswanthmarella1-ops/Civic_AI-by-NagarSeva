@@ -3,12 +3,12 @@ import { motion, useScroll, useTransform } from "motion/react";
 import { Camera, MapPin, MessageSquareText, Sparkles } from "lucide-react";
 import { GhostLink, PrimaryLink, Serif, StatusDot, ease } from "../components/ui";
 import { LINKS, STATES } from "../lib/content";
+import { useLang } from "../lib/i18n";
 
 const CityScene = lazy(() => import("../scene/CityScene"));
 
-const words = ["A", "smarter,", "cleaner,"];
-
 export default function Hero() {
+  const { t, lang } = useLang();
   const ref = useRef<HTMLElement>(null);
   const [active, setActive] = useState(true);
   const [ready, setReady] = useState(false);
@@ -49,13 +49,13 @@ export default function Hero() {
           <span className="inline-flex items-center gap-1 rounded-full bg-teal-soft px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-teal">
             <Sparkles className="size-3" /> AI
           </span>
-          Report · Track · Resolve
+          {t.hero.badge}
         </motion.div>
 
         <h1 className="mt-7 max-w-[13ch] text-[clamp(2.9rem,7.4vw,7rem)] font-semibold leading-[0.95] tracking-[-0.045em] text-ink">
-          {words.map((w, i) => (
+          {t.hero.words.map((w, i) => (
             <motion.span
-              key={w}
+              key={`${lang}-${i}`}
               className="mr-[0.22em] inline-block"
               initial={{ opacity: 0, y: "0.6em", filter: "blur(8px)" }}
               animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
@@ -70,7 +70,7 @@ export default function Hero() {
             animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
             transition={{ duration: 1, ease, delay: 0.36 }}
           >
-            <Serif className="dawn-text pr-2 text-[1.08em]">better city.</Serif>
+            <Serif className="dawn-text pr-2 text-[1.08em]">{t.hero.em}</Serif>
           </motion.span>
         </h1>
 
@@ -80,8 +80,7 @@ export default function Hero() {
           transition={{ duration: 0.9, ease, delay: 0.5 }}
           className="mt-7 max-w-md text-[17px] leading-relaxed text-slate md:text-lg"
         >
-          Photograph the problem, drop a pin, say what's wrong in your own language. CivicAI sends it to the one
-          department that owns it, and you can follow every step until it's fixed.
+          {t.hero.lead}
         </motion.p>
 
         <motion.div
@@ -90,8 +89,8 @@ export default function Hero() {
           transition={{ duration: 0.9, ease, delay: 0.62 }}
           className="mt-9 flex flex-wrap items-center gap-3"
         >
-          <PrimaryLink href={LINKS.report}>Report a problem</PrimaryLink>
-          <GhostLink href={LINKS.track}>Track my complaint</GhostLink>
+          <PrimaryLink href={LINKS.report}>{t.hero.report}</PrimaryLink>
+          <GhostLink href={LINKS.track}>{t.hero.track}</GhostLink>
         </motion.div>
 
         <motion.ul
@@ -100,15 +99,11 @@ export default function Hero() {
           transition={{ duration: 1, delay: 0.9 }}
           className="mt-12 hidden max-w-md grid-cols-3 gap-4 border-t border-mist pt-6 text-[13px] text-slate sm:grid"
         >
-          {[
-            { icon: MessageSquareText, t: "Describe it", s: "Any language, or speak" },
-            { icon: Camera, t: "Add a photo", s: "One to three" },
-            { icon: MapPin, t: "Drop a pin", s: "We find the ward" },
-          ].map(({ icon: I, t, s }) => (
-            <li key={t}>
+          {[MessageSquareText, Camera, MapPin].map((I, n) => (
+            <li key={n}>
               <I className="mb-2 size-4 text-cobalt" />
-              <b className="block font-semibold text-ink">{t}</b>
-              {s}
+              <b className="block font-semibold text-ink">{t.hero.tips[n].t}</b>
+              {t.hero.tips[n].s}
             </li>
           ))}
         </motion.ul>
@@ -122,16 +117,16 @@ export default function Hero() {
         className="absolute bottom-6 right-5 z-10 flex items-center gap-4 rounded-full border border-mist bg-chalk/85 px-4 py-2.5 text-[12px] font-medium text-slate shadow-sm backdrop-blur md:bottom-10 md:right-10"
         aria-hidden
       >
-        {Object.values(STATES).map((s) => (
-          <span key={s.label} className="flex items-center gap-2">
-            <StatusDot color={s.color} pulse />
-            {s.label}
+        {(Object.keys(STATES) as (keyof typeof STATES)[]).map((k) => (
+          <span key={k} className="flex items-center gap-2">
+            <StatusDot color={STATES[k].color} pulse />
+            {t.states[k]}
           </span>
         ))}
       </motion.div>
 
       <div className="absolute bottom-8 left-1/2 z-10 hidden -translate-x-1/2 flex-col items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-fog md:flex">
-        Scroll
+        {t.hero.scroll}
         <span className="relative h-10 w-px overflow-hidden bg-mist">
           <motion.span
             className="absolute left-0 top-0 h-4 w-px bg-ink"

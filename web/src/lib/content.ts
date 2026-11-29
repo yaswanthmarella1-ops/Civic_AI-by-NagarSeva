@@ -7,30 +7,12 @@ export const LINKS = {
   staff: "/staff",
 };
 
-export const CATEGORIES = [
-  "Pothole / road damage",
-  "Garbage pile",
-  "Dead animal",
-  "Blocked drain",
-  "Sewage overflow",
-  "Waterlogging",
-  "Streetlight fault",
-  "Open electric wire",
-  "No water supply",
-  "Water pipe leak",
-  "Dirty water",
-];
+// Labels (problem types, departments, states) are in i18n.tsx, in English, Hindi and Telugu.
 
-export const DEPARTMENTS = [
-  { code: "ROADS", name: "Roads & Public Works" },
-  { code: "SANITATION", name: "Sanitation & Solid Waste" },
-  { code: "DRAINAGE", name: "Drainage & Sewerage" },
-  { code: "ELECTRICAL", name: "Electrical / Street Lighting" },
-  { code: "WATER_SUPPLY", name: "Water Supply" },
-];
+export const DEPARTMENT_CODES = ["ROADS", "SANITATION", "DRAINAGE", "ELECTRICAL", "WATER_SUPPLY"] as const;
 
 export const STATES = {
-  reported: { label: "Reported", color: "#F2683A" },
-  tracking: { label: "In progress", color: "#1B4DDB" },
-  resolved: { label: "Resolved", color: "#5DB33A" },
+  reported: { color: "#F2683A" },
+  tracking: { color: "#1B4DDB" },
+  resolved: { color: "#5DB33A" },
 } as const;

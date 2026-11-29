@@ -71,3 +71,20 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
+
+/*
+  Hindi and Telugu (language switch, lib/i18n.tsx). Sora and Instrument Serif have no Indic letters, so these use
+  the phone's / computer's own Devanagari and Telugu fonts. Indic letters need normal letter spacing, more line
+  height (matras above and below the line) and no fake italic.
+*/
+html:lang(hi), html:lang(te) {
+  --font-sans: "Sora Variable", "Noto Sans Devanagari", "Noto Sans Telugu", "Kohinoor Devanagari", "Kohinoor Telugu", "Nirmala UI", ui-sans-serif, system-ui, sans-serif;
+}
+/* wide letter spacing splits Indic letter clusters apart (e.g. the small uppercase labels) */
+html:lang(hi) *, html:lang(te) * { letter-spacing: 0; }
+html:lang(hi) :is(h1, h2), html:lang(te) :is(h1, h2) { line-height: 1.25; }
+html:lang(hi) h3, html:lang(te) h3 { line-height: 1.35; }
+html:lang(hi) .font-serif, html:lang(te) .font-serif { font-style: normal; font-weight: 600; }
+html:lang(te) h1 { font-size: clamp(2.3rem, 5.6vw, 5rem); }
+html:lang(hi) h1 { font-size: clamp(2.6rem, 6.4vw, 6rem); }
+html:lang(te) h2 { font-size: clamp(1.9rem, 4.2vw, 3.3rem); }

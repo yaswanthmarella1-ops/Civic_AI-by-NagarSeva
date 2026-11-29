@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-i18n-title="v_title">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,31 +11,32 @@
 <body>
 <header class="top">
   <a class="brand" href="/" aria-label="CivicAI by NagarSeva, home"><img src="/assets/brand/civicai-mark.webp" alt="" width="28" height="34"><span class="wm"><b>Civic<i>AI</i></b><small>by NagarSeva</small></span></a>
-  <nav><a href="/track">My complaints</a><a href="/staff">Staff login</a></nav>
+  <nav><a href="/track" data-i18n="nav_my">My complaints</a><a href="/staff" data-i18n="nav_staff">Staff login</a></nav>
 </header>
 <main>
-  <p class="eyebrow">Citizen sign-in</p>
-  <h1>Sign in to <em>report</em></h1>
-  <p class="lead">Sign in with your Google account. The first time, we also confirm your Aadhaar. It takes one minute, once.</p>
+  <p class="eyebrow" data-i18n="v_eyebrow">Citizen sign-in</p>
+  <h1 data-i18n-html="v_h1">Sign in to <em>report</em></h1>
+  <p class="lead" data-i18n="v_lead">Sign in with your Google account. The first time, we also confirm your Aadhaar. It takes one minute, once.</p>
 
   <div class="card">
-    <div class="step-label"><span class="num">1</span> Your Google account</div>
+    <div class="step-label"><span class="num">1</span> <span data-i18n="v_google_step">Your Google account</span></div>
     <div id="googleBtn" class="google-btn" aria-live="polite"></div>
     <p id="googleWho" class="hint hidden"></p>
-    <p class="hint">We only use your Google account to sign you in. We keep a hidden version of your email (like ra***@gmail.com), never your password.</p>
+    <p class="hint" data-i18n="v_google_hint">We only use your Google account to sign you in. We keep a hidden version of your email (like ra***@gmail.com), never your password.</p>
 
     <div id="aadhaarBlock" class="hidden">
-      <div class="step-label" style="margin-top:18px"><span class="num m">2</span> Aadhaar number (first time only)</div>
+      <div class="step-label" style="margin-top:18px"><span class="num m">2</span> <span data-i18n="v_aadhaar_step">Aadhaar number (first time only)</span></div>
       <input id="aadhaar" type="text" inputmode="numeric" maxlength="14" placeholder="XXXX XXXX XXXX" autocomplete="off">
-      <p class="hint">Used only to confirm you are a real person. We never show or store your full Aadhaar number.</p>
-      <label class="consent"><input id="consent" type="checkbox"> I agree to verify my Aadhaar for this grievance service.</label>
-      <button id="finish" class="full secondary" style="margin-top:18px">Confirm &amp; continue</button>
+      <p class="hint" data-i18n="v_aadhaar_hint">Used only to confirm you are a real person. We never show or store your full Aadhaar number.</p>
+      <label class="consent"><input id="consent" type="checkbox"> <span data-i18n="v_consent">I agree to verify my Aadhaar for this grievance service.</span></label>
+      <button id="finish" class="full secondary" style="margin-top:18px" data-i18n="v_continue">Confirm &amp; continue</button>
     </div>
     <div id="msg" class="alert hidden"></div>
   </div>
-  <p class="hint">Demo build: Aadhaar is checked for format only. The real UIDAI check will be connected after government approval.</p>
+  <p class="hint" data-i18n="v_demo">Demo build: Aadhaar is checked for format only. The real UIDAI check will be connected after government approval.</p>
 </main>
 <script src="/assets/app.js"></script>
+<script src="/assets/i18n.js"></script>
 <script>
   const $ = id => document.getElementById(id);
   const msg = $("msg");
@@ -54,13 +55,13 @@
     });
     if (r.needs_aadhaar) {
       $("aadhaarBlock").classList.remove("hidden");
-      NS.show($("googleWho"), "Google account ✓  Now confirm your Aadhaar (only this once).", "ok");
+      NS.show($("googleWho"), NS.t("v_then_aadhaar"), "ok");
       $("aadhaar").focus();
       return;
     }
     credential = null;
     NS.setToken(r.token);
-    NS.show(msg, "Signed in ✓  Opening the complaint form…", "ok");
+    NS.show(msg, NS.t("v_signed_in"), "ok");
     setTimeout(() => location.href = "/report", 600);
   }
 
@@ -73,9 +74,9 @@
   $("finish").onclick = async () => {
     NS.hide(msg);
     const aadhaar = $("aadhaar").value.replace(/\D/g, "");
-    if (!credential) return NS.show(msg, "Please continue with Google first.");
-    if (aadhaar.length !== 12) return NS.show(msg, "Aadhaar number must be 12 digits.");
-    if (!$("consent").checked) return NS.show(msg, "Please tick the consent box.");
+    if (!credential) return NS.show(msg, NS.t("v_google_first"));
+    if (aadhaar.length !== 12) return NS.show(msg, NS.t("v_aadhaar_invalid"));
+    if (!$("consent").checked) return NS.show(msg, NS.t("v_consent_needed"));
     $("finish").disabled = true;
     try { await signIn({ aadhaar, consent: true }); }
     catch (e) {
@@ -87,18 +88,23 @@
   };
 
   NS.api("/api/auth/config").then(cfg => {
-    if (!cfg.google_client_id) return NS.show(msg, "Sign-in is not set up yet. Please try again later.");
+    if (!cfg.google_client_id) return NS.show(msg, NS.t("v_not_ready"));
     const s = document.createElement("script");
     s.src = "https://accounts.google.com/gsi/client";
     s.async = true;
-    s.onload = () => {
-      google.accounts.id.initialize({ client_id: cfg.google_client_id, callback: onGoogle, ux_mode: "popup" });
+    const drawButton = () => {
+      $("googleBtn").innerHTML = "";
       google.accounts.id.renderButton($("googleBtn"), {
         type: "standard", theme: "outline", size: "large", shape: "pill", text: "continue_with",
-        logo_alignment: "center", width: Math.min(360, $("googleBtn").clientWidth || 320),
+        logo_alignment: "center", width: Math.min(360, $("googleBtn").clientWidth || 320), locale: NS.lang,
       });
     };
-    s.onerror = () => NS.show(msg, "Google sign-in could not load. Check your internet connection and reload.");
+    s.onload = () => {
+      google.accounts.id.initialize({ client_id: cfg.google_client_id, callback: onGoogle, ux_mode: "popup" });
+      drawButton();
+      document.addEventListener("ns:lang", drawButton);
+    };
+    s.onerror = () => NS.show(msg, NS.t("v_google_load"));
     document.head.appendChild(s);
   }).catch(e => NS.show(msg, e.message));
 </script>
