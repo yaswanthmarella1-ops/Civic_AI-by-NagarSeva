@@ -80,6 +80,11 @@ class Complaint(Base):
     stage_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=now, nullable=True)
     escalated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
     escalation_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Wallet reward for the first reporter (wallet.py): None = not decided yet, then
+    # CREDITED | NOT_ELIGIBLE | WITHHELD | REVERSED, with a plain-English note.
+    reward_status: Mapped[str | None] = mapped_column(String(15), nullable=True, index=True)
+    reward_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reward_decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
 
@@ -201,6 +206,37 @@ class Escalation(Base):
     cleared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cleared_by: Mapped[str | None] = mapped_column(String(40), nullable=True)
     cleared_how: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
+
+class Wallet(Base):
+    """One wallet per citizen (demo money in whole rupees). The balance always equals the sum of its ledger."""
+    __tablename__ = "wallets"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    citizen_id: Mapped[int] = mapped_column(ForeignKey("citizens.id"), unique=True)
+    balance_inr: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class WalletTransaction(Base):
+    """Wallet ledger, append-only. REWARD (+) for a first, genuine report; REVERSAL (-) takes a reward back."""
+    __tablename__ = "wallet_transactions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    wallet_id: Mapped[int] = mapped_column(ForeignKey("wallets.id"), index=True)
+    complaint_pk: Mapped[int | None] = mapped_column(ForeignKey("complaints.id"), nullable=True, index=True)
+    kind: Mapped[str] = mapped_column(String(12))  # REWARD | REVERSAL
+    amount_inr: Mapped[int] = mapped_column(Integer)  # signed
+    balance_after: Mapped[int] = mapped_column(Integer)
+    note: Mapped[str] = mapped_column(Text)
+    created_by: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+    __table_args__ = (
+        # At most one reward per complaint, ever (also under concurrent requests).
+        Index("uq_wallet_one_reward_per_complaint", "complaint_pk", unique=True,
+              postgresql_where=text("kind = 'REWARD'")),
+        CheckConstraint("kind IN ('REWARD', 'REVERSAL')", name="ck_wallet_tx_kind"),
+    )
 
 
 class DeviceToken(Base):

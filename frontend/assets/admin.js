@@ -224,6 +224,7 @@ function renderDetail() {
     <h3>Citizen</h3>
     <p style="margin:0"><span class="badge">${cit.aadhaar_verified ? (cit.google_verified ? "Verified ✓ (Google + Aadhaar)" : "Verified ✓ (OTP + Aadhaar)") : "Not verified"}</span> ${E(cit.citizen_ref)} · ${E(cit.email_masked || cit.mobile_masked || "")}</p>
 
+    ${rewardHtml(d)}
     ${actionsHtml(d)}
 
     ${d.nearby_open.length ? `<h3>Open complaints nearby</h3><ul class="mini-list">${d.nearby_open.map(n => `<li>
@@ -274,6 +275,25 @@ function stageHtml(d) {
     ${s.stuck ? `<div class="late">Stuck: ${E(s.reasons.join(" · "))}</div>` : ""}</div>`;
 }
 
+const REWARD_LABEL = { PENDING: "Not decided yet (decided when it is marked genuine)", CREDITED: "Credited",
+  NOT_ELIGIBLE: "Not eligible", WITHHELD: "Withheld by the department", REVERSED: "Taken back" };
+
+function rewardPreviewHtml(d) {
+  const p = d.reward_preview;
+  if (!p) return "";
+  if (!p.eligible) return `<p class="hint reward-prev no">💰 No wallet reward for the citizen: ${E(p.reasons.join(" "))}</p>`;
+  return `<div class="reward-prev yes"><p class="hint" style="margin:0">💰 First reporter: <b>₹${p.amount_inr}</b> goes to the citizen's wallet when you mark it genuine.</p>
+    <label class="consent" style="margin-top:6px"><input type="checkbox" id="gWithhold"> Withhold the reward (looks staged or not deserving)</label>
+    <input id="gWithholdReason" type="text" class="hidden" placeholder="Why? The citizen sees this reason" maxlength="300" style="margin-top:6px"></div>`;
+}
+
+function rewardHtml(d) {
+  const r = d.reward;
+  if (!r || d.is_duplicate && r.status === "NOT_ELIGIBLE") return "";
+  return `<h3>Wallet reward</h3><p style="margin:0"><span class="reward ${E(r.status)}">${E(REWARD_LABEL[r.status] || r.status)}${r.status === "CREDITED" ? ` · ₹${r.amount_inr}` : ""}</span></p>
+    ${r.note ? `<p class="hint">${E(r.note)}</p>` : ""}`;
+}
+
 function workerOptions(d, placeholder) {
   return `<option value="">${E(placeholder)}</option>` +
     d.workers.map(w => `<option value="${E(w.username)}">${E(w.display_name)}</option>`).join("");
@@ -296,6 +316,7 @@ function actionsHtml(d) {
   if (a.has("mark_genuine")) parts.push(`<div class="act"><label for="gWorker">Genuine → assign a field worker</label>
       <select id="gWorker">${workerOptions(d, "Assign later")}</select>
       <input id="gNote" type="text" placeholder="Note (optional)" maxlength="300" style="margin-top:8px">
+      ${rewardPreviewHtml(d)}
       <button class="ok small" id="aGenuine" style="margin-top:8px">Mark genuine</button></div>`);
   if (a.has("assign")) parts.push(`<div class="act"><label for="aWorker">${d.assigned_to ? "Re-assign field worker" : "Assign field worker"}</label>
       <div class="row"><select id="aWorker">${workerOptions(d, "Choose a worker")}</select>
@@ -314,6 +335,9 @@ function actionsHtml(d) {
       <input id="tReason" type="text" placeholder="Reason" maxlength="300" style="margin-top:8px">
       <button class="ghost small" id="aTransfer" style="margin-top:8px">Request transfer</button>
       <p class="hint">The triage desk approves transfers. It stays with you until then.</p></div>`);
+  if (a.has("revoke_reward")) parts.push(`<div class="act"><label for="rvReason">Take back the ₹${d.reward.amount_inr} wallet reward</label>
+      <textarea id="rvReason" placeholder="e.g. Site visit shows the waste was dumped by the reporter (the citizen sees this reason)" style="min-height:60px"></textarea>
+      <button class="warn small" id="aRevoke" style="margin-top:8px">Take back reward</button></div>`);
   if (a.has("escalate")) {
     const dept = S.meta.departments.find(x => x.code === d.department)?.name || d.department;
     parts.push(`<div class="act"><label for="eReason">Taking too long? Escalate to ${E(dept)}</label>
@@ -328,7 +352,12 @@ function bindActions() {
   const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
   on("aTriage", () => doAction("triage-assign", { category: $("tCat").value, note: $("tNote").value },
     "Sent. Only that department has been notified.", true));
-  on("aGenuine", () => doAction("genuine", { worker: $("gWorker").value || null, note: $("gNote").value }, "Marked genuine."));
+  const wh = $("gWithhold");
+  if (wh) wh.onchange = () => $("gWithholdReason").classList.toggle("hidden", !wh.checked);
+  on("aGenuine", () => doAction("genuine", { worker: $("gWorker").value || null, note: $("gNote").value,
+    withhold_reward: !!(wh && wh.checked), withhold_reason: wh && wh.checked ? $("gWithholdReason").value : null },
+    d0 => d0?.reward?.status === "CREDITED" ? "Marked genuine. ₹" + d0.reward.amount_inr + " credited to the citizen's wallet." : "Marked genuine."));
+  on("aRevoke", () => doAction("revoke-reward", { reason: $("rvReason").value }, "Reward taken back. The citizen has been told."));
   on("aAssign", () => doAction("assign", { worker: $("aWorker").value }, "Field worker assigned."));
   on("aStart", () => doAction("start", {}, "Work started."));
   on("aReject", () => doAction("reject", { reason: $("xReason").value }, "Rejected. The citizen will see your reason."));
@@ -345,7 +374,7 @@ async function doAction(path, body, okMsg, leaves = false) {
     await ST.api(`/api/staff/complaints/${encodeURIComponent(d.complaint_id)}/${path}`,
       { method: "POST", json: { version: d.version, ...body } });
     if (leaves) closeDetail(); else await openDetail(d.complaint_id);
-    show(okMsg, "ok");
+    show(typeof okMsg === "function" ? okMsg(S.detail) : okMsg, "ok");
     loadList(true); refreshTop();
   } catch (e) { actionError(e); }
   finally { S.busy = false; }

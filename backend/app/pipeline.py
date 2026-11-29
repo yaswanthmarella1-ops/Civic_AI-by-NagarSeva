@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from . import ai, storage
+from . import ai, storage, wallet
 from .config import settings
 from .departments import DEPARTMENTS, OPEN_STATUSES, SEVERITIES, bump_severity, department_for
 from .image_utils import ImageError, SavedImage, hamming, is_too_blurry, is_too_dark, process_and_save
@@ -85,7 +85,8 @@ def parse_captures(raw: str | None, count: int) -> list[dict | None]:
     """Capture info sent by the mobile app, one entry per photo (JSON list).
 
     [{"source": "camera"|"gallery", "latitude": .., "longitude": .., "accuracy_m": .., "taken_at": "ISO time"}]
-    These values are reported by the app (not proven), so they only feed checks and notes, never decisions.
+    These values are reported by the app (not proven), so they only feed checks and notes. The one exception is the
+    wallet reward (wallet.py), which needs a camera photo as a deterrent; a human still marks the complaint genuine.
     """
     out: list[dict | None] = [None] * count
     if not raw:
@@ -258,6 +259,8 @@ def _process(db, citizen, description, lat, lng, accuracy_m, landmark, saved: li
     )
     db.add(c)
     db.flush()
+    if dup:
+        wallet.not_eligible_duplicate(c, dup[0].complaint_id)  # only the first reporter can earn a reward
     for s in saved:
         db.add(ComplaintImage(
             image_id=s.image_id, complaint_pk=c.id, path=s.path, sha256=s.sha256, phash=s.phash,
@@ -389,4 +392,5 @@ def citizen_view(c: Complaint) -> dict:
     m["status"] = c.status
     m["current_department"] = c.department
     m["current_department_name"] = DEPARTMENTS.get(c.department, c.department)
+    m["reward"] = wallet.reward_view(c)
     return m

@@ -28,15 +28,18 @@ TEXTS = {
     "en": {"REGISTERED": "Complaint registered", "UNDER_REVIEW": "Being checked by the department",
            "ASSIGNED": "Field worker assigned", "IN_PROGRESS": "Work started on site", "RESOLVED": "Problem fixed",
            "REJECTED": "Complaint not accepted", "REOPENED": "Complaint reopened", "CLOSED": "Complaint closed",
-           "NEW_JOB": "New job assigned to you", "ESCALATED": "Urgent: a senior official asked to speed this up"},
+           "NEW_JOB": "New job assigned to you", "ESCALATED": "Urgent: a senior official asked to speed this up",
+           "REWARD": "₹500 added to your wallet", "REWARD_REVERSED": "Wallet reward taken back"},
     "hi": {"REGISTERED": "शिकायत दर्ज हो गई", "UNDER_REVIEW": "विभाग जाँच कर रहा है",
            "ASSIGNED": "फ़ील्ड कर्मचारी नियुक्त", "IN_PROGRESS": "काम शुरू हो गया", "RESOLVED": "समस्या ठीक कर दी गई",
            "REJECTED": "शिकायत स्वीकार नहीं हुई", "REOPENED": "शिकायत फिर से खोली गई", "CLOSED": "शिकायत बंद",
-           "NEW_JOB": "आपको नया काम सौंपा गया", "ESCALATED": "ज़रूरी: वरिष्ठ अधिकारी ने इसे जल्दी करने को कहा है"},
+           "NEW_JOB": "आपको नया काम सौंपा गया", "ESCALATED": "ज़रूरी: वरिष्ठ अधिकारी ने इसे जल्दी करने को कहा है",
+           "REWARD": "आपके वॉलेट में ₹500 जोड़े गए", "REWARD_REVERSED": "वॉलेट इनाम वापस लिया गया"},
     "te": {"REGISTERED": "ఫిర్యాదు నమోదైంది", "UNDER_REVIEW": "విభాగం పరిశీలిస్తోంది",
            "ASSIGNED": "ఫీల్డ్ సిబ్బందిని నియమించారు", "IN_PROGRESS": "పని మొదలైంది", "RESOLVED": "సమస్య పరిష్కరించబడింది",
            "REJECTED": "ఫిర్యాదు అంగీకరించబడలేదు", "REOPENED": "ఫిర్యాదు మళ్లీ తెరవబడింది", "CLOSED": "ఫిర్యాదు ముగిసింది",
-           "NEW_JOB": "మీకు కొత్త పని అప్పగించారు", "ESCALATED": "అత్యవసరం: దీన్ని త్వరగా పూర్తి చేయమని సీనియర్ అధికారి కోరారు"},
+           "NEW_JOB": "మీకు కొత్త పని అప్పగించారు", "ESCALATED": "అత్యవసరం: దీన్ని త్వరగా పూర్తి చేయమని సీనియర్ అధికారి కోరారు",
+           "REWARD": "మీ వాలెట్‌లో ₹500 జమ అయ్యాయి", "REWARD_REVERSED": "వాలెట్ బహుమతి వెనక్కి తీసుకున్నారు"},
 }
 
 

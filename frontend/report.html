@@ -12,7 +12,7 @@
 <body>
 <header class="top">
   <a class="brand" href="/" aria-label="CivicAI by NagarSeva, home"><img src="/assets/brand/civicai-mark.webp" alt="" width="28" height="34"><span class="wm"><b>Civic<i>AI</i></b><small>by NagarSeva</small></span></a>
-  <nav><a href="/track" data-i18n="nav_my">My complaints</a><a href="#" onclick="NS.logout()" data-i18n="nav_logout">Log out</a></nav>
+  <nav><a href="/track" data-i18n="nav_my">My complaints</a><a href="/wallet" data-i18n="nav_wallet">Wallet</a><a href="#" onclick="NS.logout()" data-i18n="nav_logout">Log out</a></nav>
 </header>
 <main>
   <p class="eyebrow" data-i18n="r_eyebrow">New complaint</p>
@@ -293,6 +293,8 @@
         <div><small>${NS.t("res_severity")}</small><span class="sev ${NS.esc(c.severity)}">${NS.esc(NS.sev(c.severity))}</span></div>
         <div><small>${NS.t("res_location")}</small><b>${r.location.latitude}, ${r.location.longitude}</b>${r.location.ward ? " · " + NS.esc(r.location.ward) : ""}</div>
       </div>
+      ${r.reward && r.reward.status === "PENDING" ? `<div class="alert ok reward-tip">💰 ${NS.esc(NS.t("res_reward", { amount: NS.money(r.reward.amount_inr) }))}</div>`
+        : r.reward && r.reward.note ? `<p class="hint">${NS.esc(r.reward.note)}</p>` : ""}
       ${c.ai_source !== "groq" ? `<p class="hint">${NS.t("res_ai_off")}</p>` : ""}
       ${notes ? `<p class="hint"><b>${NS.t("res_checks")}</b></p><ul class="hint">${notes}</ul>` : ""}
       <details><summary class="hint" style="cursor:pointer">${NS.t("res_json")}</summary><pre class="json">${NS.esc(JSON.stringify(r, null, 2))}</pre></details>

@@ -57,6 +57,15 @@ class Settings:
     sla_hours: dict = field(default_factory=dict)
     reopen_window_days: int = int(os.getenv("REOPEN_WINDOW_DAYS", "7"))
 
+    # Wallet: demo reward for the FIRST reporter of a genuine complaint (no real money, no payment gateway).
+    reward_amount_inr: int = int(os.getenv("REWARD_AMOUNT_INR", "500"))
+    reward_repeat_days: int = int(os.getenv("REWARD_REPEAT_DAYS", "30"))         # look-back for repeat spots
+    reward_repeat_radius_m: float = float(os.getenv("REWARD_REPEAT_RADIUS_M", "100"))  # same problem, same spot
+    reward_citizen_area_m: float = float(os.getenv("REWARD_CITIZEN_AREA_M", "200"))    # same citizen, same area
+    reward_daily_limit: int = int(os.getenv("REWARD_DAILY_LIMIT", "3"))
+    reward_monthly_limit: int = int(os.getenv("REWARD_MONTHLY_LIMIT", "10"))
+    reward_require_camera: bool = _bool("REWARD_REQUIRE_CAMERA", True)  # at least one live camera photo
+
     # Mobile app
     push_enabled: bool = _bool("PUSH_ENABLED", False)
     fcm_project_id: str = os.getenv("FCM_PROJECT_ID", "")

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en" data-i18n-title="wl_title">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CivicAI · My wallet</title>
+  <link rel="icon" type="image/png" href="/assets/brand/favicon.png">
+  <meta name="theme-color" content="#F4F6F1">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/" aria-label="CivicAI by NagarSeva, home"><img src="/assets/brand/civicai-mark.webp" alt="" width="28" height="34"><span class="wm"><b>Civic<i>AI</i></b><small>by NagarSeva</small></span></a>
+  <nav><a href="/report" class="cta" data-i18n="nav_report">Report a problem</a><a href="/track" data-i18n="nav_my">My complaints</a><a href="#" onclick="NS.logout()" data-i18n="nav_logout">Log out</a></nav>
+</header>
+<main>
+  <p class="eyebrow" data-i18n="wl_eyebrow">Your wallet</p>
+  <h1 data-i18n-html="wl_h1">My <em>wallet</em></h1>
+  <p class="lead" id="lead"></p>
+  <div id="msg" class="alert hidden"></div>
+
+  <div class="card wallet-card">
+    <small data-i18n="wl_balance">Balance</small>
+    <b id="balance">₹0</b>
+    <div class="wallet-stats">
+      <span><small data-i18n="wl_earned">Earned</small><b id="earned">₹0</b></span>
+      <span><small data-i18n="wl_taken">Taken back</small><b id="taken">₹0</b></span>
+      <span><small data-i18n="wl_waiting">Reports waiting for a check</small><b id="waiting">0</b></span>
+    </div>
+    <p class="hint" data-i18n="wl_demo">Demo money for this showcase. It can't be withdrawn.</p>
+  </div>
+
+  <div class="card">
+    <h2 class="sec-title" id="rulesTitle"></h2>
+    <ol class="wallet-rules" id="rules"></ol>
+  </div>
+
+  <div class="card">
+    <h2 class="sec-title" data-i18n="wl_history">History</h2>
+    <div id="history"></div>
+  </div>
+</main>
+<script src="/assets/app.js"></script>
+<script src="/assets/i18n.js"></script>
+<script>
+  const $ = id => document.getElementById(id), E = NS.esc;
+  let W = null;
+
+  function draw() {
+    if (!W) return;
+    const r = W.rules, amt = NS.money(r.amount_inr);
+    $("lead").textContent = NS.t("wl_lead", { amount: amt });
+    $("balance").textContent = NS.money(W.balance_inr);
+    $("earned").textContent = NS.money(W.earned_inr);
+    $("taken").textContent = NS.money(W.taken_back_inr);
+    $("waiting").textContent = W.waiting_for_check;
+    $("rulesTitle").textContent = NS.t("wl_rules", { amount: amt });
+    const v = { days: r.repeat_days, area: r.citizen_area_m, daily: r.daily_limit, monthly: r.monthly_limit };
+    $("rules").innerHTML = ["wl_rule1", r.require_camera ? "wl_rule2" : null, "wl_rule3", "wl_rule4", "wl_rule5"]
+      .filter(Boolean).map(k => `<li>${E(NS.t(k, v))}</li>`).join("");
+    $("history").innerHTML = W.transactions.length ? `<ul class="tx-list">${W.transactions.map(t => `
+      <li class="${t.amount_inr < 0 ? "minus" : "plus"}">
+        <div><b>${E(NS.t("wl_kind_" + t.kind))}</b>
+          ${t.complaint_id ? ` · <a href="/track?id=${encodeURIComponent(t.complaint_id)}">${E(t.complaint_id)}</a>` : ""}
+          <small>${NS.date(t.created_at)} · ${E(NS.t("wl_after", { amount: NS.money(t.balance_after) }))}</small>
+          <small class="note">${E(t.note)}</small></div>
+        <span class="amt">${t.amount_inr > 0 ? "+" : ""}${E(NS.money(t.amount_inr))}</span></li>`).join("")}</ul>`
+      : `<p class="muted">${E(NS.t("wl_none"))} <a href="/report">${E(NS.t("nav_report"))}</a></p>`;
+  }
+
+  document.addEventListener("ns:lang", draw);
+  (async () => {
+    if (!(await NS.requireLogin())) return;
+    try { W = await NS.api("/api/wallet"); draw(); }
+    catch (e) { NS.show($("msg"), e.message); }
+  })();
+</script>
+</body>
+</html>

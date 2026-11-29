@@ -88,7 +88,7 @@ if (LANDING_DIR / "assets").is_dir():
 if (LANDING_DIR / "brand").is_dir():
     app.mount("/landing/brand", StaticFiles(directory=LANDING_DIR / "brand"), name="landing-brand")
 
-PAGES = {"/": "landing/index.html", "/verify": "verify.html", "/report": "report.html", "/track": "track.html",
+PAGES = {"/": "landing/index.html", "/verify": "verify.html", "/report": "report.html", "/track": "track.html", "/wallet": "wallet.html",
          "/staff": "staff-login.html", "/admin": "admin.html", "/central": "central.html"}
 
 

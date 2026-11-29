@@ -11,7 +11,7 @@
 <body>
 <header class="top">
   <a class="brand" href="/" aria-label="CivicAI by NagarSeva, home"><img src="/assets/brand/civicai-mark.webp" alt="" width="28" height="34"><span class="wm"><b>Civic<i>AI</i></b><small>by NagarSeva</small></span></a>
-  <nav><a href="/report" class="cta" data-i18n="nav_report">Report a problem</a><a href="#" onclick="NS.logout()" data-i18n="nav_logout">Log out</a></nav>
+  <nav><a href="/report" class="cta" data-i18n="nav_report">Report a problem</a><a href="/wallet" data-i18n="nav_wallet">Wallet</a><a href="#" onclick="NS.logout()" data-i18n="nav_logout">Log out</a></nav>
 </header>
 <main>
   <p class="eyebrow" data-i18n="t_eyebrow">Your complaints</p>
@@ -34,6 +34,12 @@
     return img;
   }
 
+  function rewardChip(r) {
+    const w = r.reward;
+    if (!w) return "";
+    return `<span class="reward ${E(w.status)}">${E(NS.t("rw_" + w.status, { amount: NS.money(w.amount_inr) }))}</span>`;
+  }
+
   function cardHtml(r) {
     const c = r.classification;
     const done = ["RESOLVED", "CLOSED"].includes(r.status);
@@ -45,8 +51,10 @@
         </div>
         <span class="status ${E(r.status)}">${E(NS.status(r.status))}</span>
       </div>
+      ${rewardChip(r)}
       <div class="detail hidden" style="margin-top:14px">
         ${r.duplicate.is_duplicate ? `<div class="alert demo">${NS.t("t_dup", { id: E(r.duplicate.master_complaint_id) })}</div>` : ""}
+        ${r.reward && r.reward.note && r.reward.status !== "CREDITED" ? `<p class="hint reward-note">${E(r.reward.note)}</p>` : ""}
         ${r.rejection_reason ? `<div class="alert err">${NS.t("t_rejected", { reason: E(r.rejection_reason) })}</div>` : ""}
         ${done && r.resolution_note ? `<div class="alert ok">${NS.t("t_fixed", { note: E(r.resolution_note) })}</div>` : ""}
         <p style="margin:0 0 8px">${E(r.complaint.description)}</p>

@@ -33,6 +33,8 @@ class Versioned(BaseModel):
 class GenuineBody(Versioned):
     worker: str | None = None
     note: str | None = None
+    withhold_reward: bool = False        # officer thinks it is staged: no wallet reward (reason required)
+    withhold_reason: str | None = None
 
 
 class AssignBody(Versioned):
@@ -153,7 +155,8 @@ def _done(db: Session, u: StaffUser, c: Complaint) -> dict:
 def genuine(complaint_id: str, body: GenuineBody, u: StaffUser = Depends(current_staff),
             db: Session = Depends(get_db)):
     c = casework.get_for_staff(db, u, complaint_id, body.version, lock=True)
-    return _done(db, u, casework.mark_genuine(db, u, c, body.worker, body.note))
+    return _done(db, u, casework.mark_genuine(db, u, c, body.worker, body.note, body.withhold_reward,
+                                              body.withhold_reason))
 
 
 @router.post("/complaints/{complaint_id}/assign")
@@ -253,6 +256,14 @@ def central_tracker(scope: str = "open", u: StaffUser = Depends(require("CENTRAL
                     db: Session = Depends(get_db)):
     """Every complaint with its stage, time in stage, who must act next and whether it is stuck."""
     return casework.tracker(db, scope)
+
+
+@router.post("/complaints/{complaint_id}/revoke-reward")
+def revoke_reward(complaint_id: str, body: EscalateBody, u: StaffUser = Depends(current_staff),
+                  db: Session = Depends(get_db)):
+    """Central official: take a credited wallet reward back, with a reason the citizen sees."""
+    c = casework.get_for_staff(db, u, complaint_id, lock=True)
+    return _done(db, u, casework.revoke_reward(db, u, c, body.reason))
 
 
 @router.post("/complaints/{complaint_id}/escalate")

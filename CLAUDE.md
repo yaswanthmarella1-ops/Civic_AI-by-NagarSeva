@@ -18,6 +18,7 @@ The work is split into 3 phases:
 | 3 | Department admin reviews (genuine or not), assigns, resolves with "after" photo, updates status; triage desk; transfers; citizen timeline + reopen | DONE |
 | + | Central monitoring dashboard for senior officials (`/central`) | DONE |
 | + | Super admin (= CENTRAL_ADMIN): "where is it stuck" tracker, map of every complaint, escalations to departments | DONE |
+| + | Citizen wallet: demo ₹500 for the FIRST reporter of a genuine complaint, with anti-gaming rules (`app/wallet.py`) | DONE |
 
 ## 2. Tech stack
 
@@ -112,7 +113,8 @@ docker compose -f docker-compose.test.yml run --rm tests      # mounts ./backend
 docker compose -f docker-compose.test.yml down -v
 ```
 
-All backend tests pass (47). Mobile: `cd mobile && ./flutter.sh test` (9). **Keep them passing and add tests for every new feature.** Frontend files are copied into the
+All backend tests pass (60). Mobile: `cd mobile && ./flutter.sh test` (14). End-to-end smoke test over HTTP on a throwaway
+stack: `./scripts/smoke_test.sh` (48 checks; never touches the real data). **Keep them passing and add tests for every new feature.** Frontend files are copied into the
 `api` image, so run `docker compose up -d --build api` after changing them.
 
 Make a test Aadhaar number:
@@ -134,6 +136,11 @@ Make a test Aadhaar number:
 | `staff_sessions` | token_hash (sha256 of cookie) → staff_id, expires_at |
 | `transfer_requests` | complaint_pk, from/to_department, reason, status PENDING/APPROVED/DENIED (max one PENDING per complaint, partial unique index), requested_by, decided_by |
 | `escalations` | complaint_pk, department, status_at_raise, reason, raised_by, created_at, cleared_at/by/how (central "taking too long" alerts) |
+| `wallets` | one per citizen: citizen_id (unique), balance_inr (demo whole rupees; always = sum of its ledger) |
+| `wallet_transactions` | append-only ledger: wallet_id, complaint_pk, kind REWARD(+)/REVERSAL(-), amount_inr, balance_after, note, created_by; partial unique index = one REWARD per complaint |
+
+Wallet columns on `complaints` (migration `0007_wallet`): `reward_status` (null = not decided, CREDITED, NOT_ELIGIBLE, WITHHELD,
+REVERSED), `reward_note` (plain English, shown to the citizen), `reward_decided_at`.
 
 Phase 3 columns: `complaints.version` (optimistic lock), `assigned_to` (staff FK), `routed_at`, `sla_deadline`,
 `resolved_at`, `reopen_count`; `complaint_images.kind` (`citizen` | `after`), `uploaded_by`;
@@ -194,6 +201,13 @@ link duplicate) and records who cleared it.
 7. **Metadata JSON is validated against the schema on every write.**
 8. Department routing comes only from `departments.py`. Don't hard-code department names elsewhere (the frontend has label maps in
    `assets/i18n.js` and `web/src/lib/i18n.tsx`, in English, Hindi and Telugu; keep them in sync).
+9. **Wallet reward (demo money, no payment gateway): only the FIRST reporter, only when a department marks it genuine**, once per
+   complaint (`wallet.on_genuine`, called from `mark_genuine` and from `assign` on a reopened complaint without a verdict).
+   Not paid if: linked duplicate; photo legitimacy RED; no live camera photo (capture_info: a deterrent, not proof); the same
+   problem was reported (not rejected) within `REWARD_REPEAT_RADIUS_M` in the last `REWARD_REPEAT_DAYS`; the citizen was already
+   rewarded within `REWARD_CITIZEN_AREA_M` in that period; daily/monthly limits; or the officer withholds it with a reason.
+   Taken back (REVERSAL) on reject, link-duplicate, or central `revoke-reward`. The citizen is told why in plain words.
+   Never pay twice: lock the wallet row, check `reward_status`, and the unique index is the last guard.
 
 ## 7. Existing API
 
@@ -205,7 +219,8 @@ Citizen (Bearer token from `/api/auth/google`):
   no consent, 409 Aadhaar linked to another Google account, 503 when `GOOGLE_CLIENT_ID` is empty.
 - `GET /api/me` → `{citizen_ref, email_masked, verified}`
 - `POST /api/complaints` (multipart: description, latitude, longitude, accuracy_m?, landmark?, photos[1..3]) → metadata (citizen view)
-- `GET /api/complaints`, `GET /api/complaints/{id}` → citizen view + `timeline, rejection_reason, resolution_note, after_images, can_reopen, reopen_until, sla_deadline`
+- `GET /api/complaints`, `GET /api/complaints/{id}` → citizen view + `timeline, rejection_reason, resolution_note, after_images, can_reopen, reopen_until, sla_deadline, reward`
+- `GET /api/wallet` → `balance_inr, earned_inr, taken_back_inr, rewards, waiting_for_check, transactions[], rules{}`
 - `POST /api/complaints/{id}/reopen {reason}` (on a duplicate it reopens the master)
 - `GET /api/complaints/{id}/images/{image_id}` (own photos, plus the master's after photo for duplicate reporters)
 
@@ -221,11 +236,13 @@ Staff (cookie from `POST /api/staff/login {username,password}`; writes need `X-R
 - `GET /api/staff/notifications` (DEPT_ADMIN, TRIAGE_OFFICER), `GET /api/staff/central/summary` (CENTRAL_ADMIN)
 - `GET /api/staff/central/tracker?scope=open|all` (CENTRAL_ADMIN): every complaint with stage, time in stage, waiting_on, stuck +
   reasons, escalated; plus a department x stage matrix. `POST /api/staff/complaints/{id}/escalate {reason}` (CENTRAL_ADMIN)
+- Wallet: `/genuine` also takes `{withhold_reward, withhold_reason}`; staff detail has `reward` and `reward_preview` (owner admin);
+  `POST /api/staff/complaints/{id}/revoke-reward {reason}` (CENTRAL_ADMIN); central summary has `wallet` totals.
 
 Integrations (header `X-Department-Key`, keys from `DEPARTMENT_API_KEYS`): unchanged, `GET /api/departments`,
 `/api/departments/{CODE}/notifications`, `/complaints`, `/complaints/{id}/images/{image_id}`.
 
-Pages: `/` (landing), `/verify`, `/report`, `/track`, `/staff`, `/admin`, `/central`. Health: `GET /api/health`.
+Pages: `/` (landing), `/verify`, `/report`, `/track`, `/wallet`, `/staff`, `/admin`, `/central`. Health: `GET /api/health`.
 
 ## 8. Settings (.env)
 
@@ -234,6 +251,8 @@ SESSION_TTL_H, DUPLICATE_RADIUS_M,
 AUTO_ASSIGN_MIN_CONFIDENCE, REUSED_PHOTO_MAX_HAMMING, AFTER_PHOTO_MAX_HAMMING, MAX_IMAGES, MAX_IMAGE_MB, DEPARTMENT_API_KEYS,
 STORAGE_BACKEND, S3_ENDPOINT, S3_ACCESS_KEY, S3_SECRET_KEY, S3_BUCKET, S3_SECURE, S3_REGION, STAFF_SESSION_TTL_H,
 STAFF_COOKIE_SECURE, STAFF_MAX_FAILED_LOGINS, STAFF_LOCK_MINUTES, SEED_DEMO_STAFF, DEMO_STAFF_PASSWORD, SLA_HOURS, REOPEN_WINDOW_DAYS,
+REWARD_AMOUNT_INR (500), REWARD_REPEAT_DAYS (30), REWARD_REPEAT_RADIUS_M (100), REWARD_CITIZEN_AREA_M (200), REWARD_DAILY_LIMIT (3),
+REWARD_MONTHLY_LIMIT (10), REWARD_REQUIRE_CAMERA (true),
 GOOGLE_CLIENT_ID` (OAuth "Web application" client from the Google Cloud project behind Firebase `nagarseva-5952b`; setup in README 6b).
 docker-compose sets `DATABASE_URL`, `STORAGE_BACKEND=s3`, `S3_ENDPOINT=minio:9000` for the api.
 `settings` is created at import time, so tests must set env vars in `conftest.py` before importing the app.

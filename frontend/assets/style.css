@@ -514,3 +514,35 @@ table.grid tbody tr.esc { box-shadow: inset 3px 0 0 var(--danger); }
   .filters select, .filters input[type=search] { flex: 1 1 100%; }
   #allMap { height: 340px; }
 }
+
+/* Wallet (citizen) */
+.wallet-card { background: linear-gradient(135deg, var(--ink), var(--cobalt-deep)); color: #fff; border: 0; }
+.wallet-card > small { color: rgba(255,255,255,.7); font-size: 13px; }
+.wallet-card > b { display: block; font-size: 46px; font-weight: 600; letter-spacing: -.03em; line-height: 1.1; margin: 4px 0 14px; font-variant-numeric: tabular-nums; }
+.wallet-card .wallet-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.wallet-card .wallet-stats span { background: rgba(255,255,255,.08); border-radius: 12px; padding: 10px 12px; }
+.wallet-card .wallet-stats small { display: block; color: rgba(255,255,255,.7); font-size: 12px; }
+.wallet-card .wallet-stats b { font-size: 19px; font-variant-numeric: tabular-nums; }
+.wallet-card .hint { color: rgba(255,255,255,.65); margin: 12px 0 0; }
+.wallet-rules { margin: 8px 0 0; padding-left: 20px; line-height: 1.55; }
+.wallet-rules li { margin: 6px 0; }
+.tx-list { list-style: none; margin: 0; padding: 0; }
+.tx-list li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--mist); }
+.tx-list li:first-child { border-top: 0; }
+.tx-list small { display: block; color: var(--slate); font-size: 12.5px; margin-top: 2px; }
+.tx-list small.note { color: var(--fog); }
+.tx-list .amt { font-weight: 700; font-size: 17px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tx-list .plus .amt { color: var(--leaf-ink); }
+.tx-list .minus .amt { color: var(--danger); }
+.reward { display: inline-block; margin-top: 8px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: var(--paper); color: var(--slate); border: 1px solid var(--mist); }
+.reward.CREDITED { background: var(--leaf-soft); color: var(--leaf-ink); border-color: transparent; }
+.reward.PENDING { background: var(--amber-soft); color: var(--amber); border-color: transparent; }
+.reward.REVERSED { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+@media (max-width: 640px) {
+  .wallet-card > b { font-size: 38px; }
+  .wallet-card .wallet-stats { grid-template-columns: 1fr 1fr; }
+}
+.reward-prev { margin-top: 8px; padding: 10px 12px; border-radius: 12px; }
+.reward-prev.yes { background: var(--leaf-soft); }
+p.reward-prev.no { background: var(--paper); }
+#tiles3 .kpi::before { background: var(--leaf) !important; }

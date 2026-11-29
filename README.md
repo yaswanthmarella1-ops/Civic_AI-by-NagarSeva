@@ -121,6 +121,12 @@ docker compose exec api python /app/scripts/create_staff.py --deactivate ravi.k
 7. **Super admin** (`central.admin`): city overview; *Where complaints are stuck* (department × stage, red = stuck);
    *Every complaint* with who must act next and time in stage; a map of every complaint; **Escalate** a slow complaint:
    the department (and the assigned field worker) is alerted and it stays at the top of their list until they act.
+8. **Wallet** (citizen, `/wallet` and the app's Wallet tab): the FIRST person to report a genuine problem gets **₹500** (demo
+   money) the moment the department marks it genuine. Later reporters of the same problem get nothing. No reward for:
+   reused/internet photos, gallery-only photos (take one with the camera), the same problem reported again at the same
+   spot within 30 days (stops "drop waste, report, repeat"), a second reward in the same 200 m area within 30 days, more
+   than 3 a day / 10 a month, or when the officer withholds it ("looks staged"). Rejected, re-linked or revoked by the super
+   admin → the ₹500 is taken back. Every credit and take-back is in the wallet history with the reason.
 
 ## 4. How it works
 
@@ -219,6 +225,7 @@ nagarseva/
 | `AUTO_ASSIGN_MIN_CONFIDENCE` | `0.70` | Below this → Triage Desk |
 | `SLA_HOURS` | `CRITICAL=24,HIGH=48,MEDIUM=72,LOW=168` | Hours to fix |
 | `REOPEN_WINDOW_DAYS` | `7` | Citizen can reopen this long after a fix |
+| `REWARD_AMOUNT_INR` … `REWARD_REQUIRE_CAMERA` | `500`, 30 days, 100 m, 200 m, 3/day, 10/month, camera on | Wallet reward rules (see `.env.example`) |
 | `SEED_DEMO_STAFF` / `DEMO_STAFF_PASSWORD` | `false` / empty | Create the demo accounts |
 | `STAFF_COOKIE_SECURE` | `false` | `true` when served over HTTPS |
 | `MAX_IMAGES` / `MAX_IMAGE_MB` | `3` / `8` | Upload limits |
@@ -272,11 +279,11 @@ docker compose -f docker-compose.test.yml down -v
 ```
 
 The test stack has its own empty database and MinIO; your real data is never touched.
-The 47 tests cover Phase 1 and 2 (Google sign-in + Aadhaar once, one Aadhaar per Google account, forged tokens, no full email stored, phone sign-in gone, photo storage, AI fallback, auto-assign, 100 m duplicates (also at the exact same spot, by the same citizen, at the 100 m edge, and after the original is rejected),
+The 60 tests (plus `./scripts/smoke_test.sh`, 48 end-to-end checks over HTTP on a throwaway stack) cover Phase 1 and 2 (Google sign-in + Aadhaar once, one Aadhaar per Google account, forged tokens, no full email stored, phone sign-in gone, photo storage, AI fallback, auto-assign, 100 m duplicates (also at the exact same spot, by the same citizen, at the 100 m edge, and after the original is rejected),
 reused photos, department keys) and Phase 3: staff login and lockout, department and field-worker isolation,
 every allowed and blocked status change, optimistic lock, triage reassignment (exactly one alert), transfer
 request → deny → approve, after photo required and checked, reopen window, duplicates following their original,
-auto-close, SLA overdue, central summary, the stuck tracker and escalations (alert once, worker told, cleared when the department acts, citizen not told), that the migrations match the models, and the mobile-app endpoints
+auto-close, SLA overdue, central summary, the stuck tracker and escalations (alert once, worker told, cleared when the department acts, citizen not told), the wallet (first reporter only, every anti-gaming rule, withhold, take-back on reject / link / revoke, pays once, ledger always balanced, database refuses a second reward), that the migrations match the models, and the mobile-app endpoints
 (worker token login, device registration, app photo stamps, push sent only after a successful save).
 
 ## 9. Ward boundaries (optional)

@@ -1,6 +1,8 @@
 """Shared helpers for the Phase 3 tests."""
 import io
+import json
 import random
+from datetime import datetime, timezone
 
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
@@ -72,10 +74,15 @@ class Citizen:
         self.h = {"Authorization": "Bearer " + r.json()["token"]}
         self.photos: dict[str, bytes] = {}
 
-    def submit(self, spot, desc="Garbage dumped near the gate", photo: bytes | None = None) -> dict:
+    def submit(self, spot, desc="Garbage dumped near the gate", photo: bytes | None = None,
+               camera: bool = False) -> dict:
+        """camera=True: the photo is reported as taken live with the app/website camera (needed for rewards)."""
         photo = photo or make_photo()
-        r = self.client.post("/api/complaints", headers=self.h,
-                             data={"description": desc, "latitude": str(spot[0]), "longitude": str(spot[1])},
+        data = {"description": desc, "latitude": str(spot[0]), "longitude": str(spot[1])}
+        if camera:
+            data["capture_info"] = json.dumps([{"source": "camera", "latitude": spot[0], "longitude": spot[1],
+                                                "accuracy_m": 8, "taken_at": datetime.now(timezone.utc).isoformat()}])
+        r = self.client.post("/api/complaints", headers=self.h, data=data,
                              files=[("photos", ("p.jpg", photo, "image/jpeg"))])
         assert r.status_code == 200, r.text
         self.photos[r.json()["complaint_id"]] = photo

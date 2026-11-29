@@ -4,7 +4,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import auth, casework, devices, storage
+from .. import auth, casework, devices, storage, wallet
 from ..devices import DeviceBody
 from ..notify import push_ready
 from ..config import settings
@@ -70,6 +70,12 @@ def citizen_logout(authorization: str = Header(default=""), db: Session = Depend
 @router.get("/me")
 def me(citizen: Citizen = Depends(auth.current_citizen)):
     return _who(citizen)
+
+
+@router.get("/wallet")
+def my_wallet(citizen: Citizen = Depends(auth.current_citizen), db: Session = Depends(get_db)):
+    """Balance, every credit and take-back, and the reward rules (demo money: no payment gateway)."""
+    return wallet.wallet_view(db, citizen)
 
 
 @router.post("/complaints")

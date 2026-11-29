@@ -19,7 +19,7 @@ from sqlalchemy import and_, func, or_, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import storage
+from . import storage, wallet
 from .config import settings
 from .departments import (CATEGORIES, DEPARTMENTS, OPEN_STATUSES, TRIAGE, bump_severity, department_for,
                           real_departments)
@@ -92,6 +92,8 @@ def allowed_actions(db: Session, u: StaffUser, c: Complaint) -> list[str]:
         out.remove("link_duplicate")  # it already has reports linked to it
     if u.role == "CENTRAL_ADMIN" and c.status in OPEN_STATUSES:
         out.append("escalate")
+    if u.role == "CENTRAL_ADMIN" and c.reward_status == wallet.CREDITED:
+        out.append("revoke_reward")
     return out
 
 
@@ -230,22 +232,29 @@ def _finish(db: Session, c: Complaint, citizen_note: str | None = None, **meta_k
 
 
 # ---------------------------------------------------------------- actions
-def mark_genuine(db: Session, u: StaffUser, c: Complaint, worker: str | None, note: str | None) -> Complaint:
+def _with_reward(cn: str, reward_text: str | None) -> str:
+    return f"{cn} {reward_text}" if reward_text else cn
+
+
+def mark_genuine(db: Session, u: StaffUser, c: Complaint, worker: str | None, note: str | None,
+                 withhold_reward: bool = False, withhold_reason: str | None = None) -> Complaint:
     _require("mark_genuine", db, u, c)
     w = _worker(db, c.department, worker) if worker else None
     if not w and c.status == "UNDER_REVIEW":
         raise HTTPException(409, "Already marked genuine. Choose a field worker to assign it.")
+    withhold = _text(withhold_reason, "reason for withholding the reward") if withhold_reward else None
+    reward_text = wallet.on_genuine(db, c, u.username, withhold)  # first time only; credits Rs 500 if eligible
     review = {"reviewed_by": u.username, "reviewed_at": now().isoformat(), "verdict": "GENUINE",
               "reason": (note or "").strip()[:1000]}
     if w:
         c.assigned_to = w.id
         review["assigned_worker"] = w.username
         review["assigned_at"] = now().isoformat()
-        cn = "Checked and accepted. A field worker has been assigned."
+        cn = _with_reward("Checked and accepted. A field worker has been assigned.", reward_text)
         _set_status(db, c, "ASSIGNED", u.username, f"genuine; assigned to {w.username}. {note or ''}".strip(), cn)
         tell_worker(w, c.complaint_id)
     else:
-        cn = "Checked and accepted by the department."
+        cn = _with_reward("Checked and accepted by the department.", reward_text)
         _set_status(db, c, "UNDER_REVIEW", u.username, f"genuine. {note or ''}".strip(), cn)
     return _finish(db, c, cn, review=review)
 
@@ -256,10 +265,12 @@ def assign(db: Session, u: StaffUser, c: Complaint, worker: str) -> Complaint:
     previous = c.assigned_to
     c.assigned_to = w.id
     review = {"assigned_worker": w.username, "assigned_at": now().isoformat()}
+    reward_text = None
     if c.status == "REOPENED" and not (c.meta.get("review") or {}).get("verdict"):
         review.update({"verdict": "GENUINE", "reviewed_by": u.username, "reviewed_at": now().isoformat()})
+        reward_text = wallet.on_genuine(db, c, u.username)
     if c.status in ("UNDER_REVIEW", "REOPENED"):
-        cn = "A field worker has been assigned."
+        cn = _with_reward("A field worker has been assigned.", reward_text)
         _set_status(db, c, "ASSIGNED", u.username, f"assigned to {w.username}", cn)
     else:  # re-assign while ASSIGNED / IN_PROGRESS: status stays
         cn = None
@@ -273,7 +284,9 @@ def assign(db: Session, u: StaffUser, c: Complaint, worker: str) -> Complaint:
 def reject(db: Session, u: StaffUser, c: Complaint, reason: str) -> Complaint:
     _require("reject", db, u, c)
     reason = _text(reason, "reason")
-    cn = f"Not accepted: {reason}"
+    cn = _with_reward(f"Not accepted: {reason}", wallet.reverse(db, c, u.username, "the complaint was not accepted"))
+    if c.reward_status is None:
+        wallet.decide(c, wallet.NOT_ELIGIBLE, "The complaint was not accepted.")
     _set_status(db, c, "REJECTED", u.username, f"not genuine: {reason}", cn)
     review = {"reviewed_by": u.username, "reviewed_at": now().isoformat(), "verdict": "NOT_GENUINE",
               "reason": reason}
@@ -429,7 +442,9 @@ def link_duplicate(db: Session, u: StaffUser, c: Complaint, master_id: str) -> C
     c.category, c.department, c.assigned_to = master.category, master.department, None
     c.status = master.status  # follows the master from now on (not a normal transition)
     _clear_escalation(db, c, u.username, f"linked as duplicate of {master.complaint_id}")
-    cn = f"Already reported as {master.complaint_id}. We linked your report to it."
+    cn = _with_reward(f"Already reported as {master.complaint_id}. We linked your report to it.",
+                      wallet.reverse(db, c, u.username, f"it was linked to {master.complaint_id}, reported earlier"))
+    wallet.not_eligible_duplicate(c, master.complaint_id)
     _history(db, c, u.username, f"linked as duplicate of {master.complaint_id} ({dist:.0f} m)", cn)
     tell_citizen(db.get(Citizen, c.citizen_id), c.complaint_id, c.status, cn)
 
@@ -475,6 +490,19 @@ def escalate(db: Session, u: StaffUser, c: Complaint, reason: str) -> Complaint:
     _notify(db, c.department, c, "escalated")
     if c.assigned_to and c.status in ("ASSIGNED", "IN_PROGRESS"):
         tell_worker(db.get(StaffUser, c.assigned_to), c.complaint_id, "ESCALATED")
+    db.commit()
+    db.refresh(c)
+    return c
+
+
+def revoke_reward(db: Session, u: StaffUser, c: Complaint, reason: str) -> Complaint:
+    """Central official: take a credited reward back (e.g. the problem turns out to be staged)."""
+    if u.role != "CENTRAL_ADMIN":
+        raise HTTPException(403, "Only central officials can take a reward back.")
+    wallet.check_revocable(c)
+    reason = _text(reason, "reason")
+    cn = wallet.reverse(db, c, u.username, reason)
+    _history(db, c, u.username, f"wallet reward taken back: {reason}", cn)  # push already sent by wallet.reverse
     db.commit()
     db.refresh(c)
     return c
@@ -568,6 +596,7 @@ def list_item(c: Complaint, workers: dict[int, StaffUser]) -> dict:
         "latitude": c.latitude, "longitude": c.longitude, "version": c.version,
         "escalated": c.escalated_at is not None, "escalated_at": _iso(c.escalated_at),
         "escalation_count": c.escalation_count, "stage_since": _iso(c.stage_since),
+        "reward_status": c.reward_status or "PENDING",
     }
 
 
@@ -650,6 +679,8 @@ def staff_detail(db: Session, u: StaffUser, c: Complaint) -> dict:
                          "cleared_at": _iso(e.cleared_at), "cleared_by": e.cleared_by, "cleared_how": e.cleared_how}
                         for e in escalations],
         "stage": stage_info(c, _pending_transfer(db, c) is not None),
+        "reward": wallet.reward_view(c),
+        "reward_preview": wallet.preview(db, c) if _is_owner_admin(u, c) and not c.is_duplicate else None,
         "allowed_actions": allowed_actions(db, u, c),
         "workers": [{"username": w.username, "display_name": w.display_name}
                     for w in db.scalars(select(StaffUser).where(StaffUser.role == "FIELD_WORKER",
@@ -748,6 +779,7 @@ def central_summary(db: Session) -> dict:
             "avg_fix_hours": _round(avg_fix),
         },
         "departments": per_dept,
+        "wallet": wallet.totals(db),
         "categories": [{"category": c, "label": CATEGORIES.get(c, (None, c))[1], "count": n} for c, n in cats],
         "hotspots": [{"lat": float(r.lat), "lng": float(r.lng), "count": int(r.n), "reporters": int(r.reporters),
                       "top_category": r.top_category,
