@@ -333,7 +333,7 @@
         ["Average fix time", a.avg_fix_hours != null ? `${a.avg_fix_hours} h` : "—"],
         ["Reopen rate", a.reopen_rate != null ? `${Math.round(a.reopen_rate * 100)}%` : "—"]]);
       const w = s.wallet;
-      tiles("tiles3", [["Wallet rewards paid (first reporters)", w.rewards_credited], ["Money in citizen wallets (demo)", "₹" + w.wallet_balance_total_inr.toLocaleString("en-IN")],
+      tiles("tiles3", [["Wallet rewards paid (first reporters)", w.rewards_credited], ["Money in citizen wallets", "₹" + w.wallet_balance_total_inr.toLocaleString("en-IN")],
         ["Rewards taken back", w.rewards_reversed], ["Rewards withheld by officers", w.rewards_withheld]]);
       fillFilters();
       if (!(S.formOpen && $("escReason") && $("escReason").value)) render();  // don't wipe a half-written escalation

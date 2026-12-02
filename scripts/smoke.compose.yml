@@ -1,12 +1,13 @@
 # Throwaway stack for scripts/smoke_test.sh: own database, own photo storage, app on 127.0.0.1:8001.
+# (!override replaces a list; !reset with a value would silently drop it.)
 # Used ON TOP of ../docker-compose.yml with project name "nagarseva-smoke"; your real data is never touched.
 services:
   minio:
     ports: !reset []
-    volumes: !reset
+    volumes: !override
       - smoke_photos:/data
   api:
-    ports: !reset
+    ports: !override
       - "127.0.0.1:8001:8000"
     volumes: !reset []
     environment:

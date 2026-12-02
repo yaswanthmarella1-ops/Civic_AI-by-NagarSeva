@@ -20,3 +20,4 @@ mobile/android/build/
 # --- deployment (secrets) ---
 deploy/server.conf
 backups/
+.seeded.json

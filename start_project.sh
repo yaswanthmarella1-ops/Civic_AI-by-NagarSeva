@@ -7,7 +7,7 @@
 #   ./start_project.sh --test     run the backend tests (separate throwaway database)
 #   ./start_project.sh --logs     follow the app logs
 #   ./start_project.sh --stop     stop everything (data is kept)
-#
+# 
 # Needs only Docker (Docker Desktop on Mac/Windows, Docker Engine + Compose on Linux).
 set -euo pipefail
 cd "$(dirname "$0")"
